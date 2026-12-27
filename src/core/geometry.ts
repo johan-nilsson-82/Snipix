@@ -63,6 +63,7 @@ export function translate<T extends Annotation>(object: T, dx: number, dy: numbe
     case "line":
       return { ...object, a: move(object.a), b: move(object.b) };
     case "pen":
+    case "marker":
       return { ...object, points: object.points.map(move) };
     case "text":
       return { ...object, at: move(object.at), tail: object.tail && move(object.tail) };

@@ -1,6 +1,7 @@
 import {
   reorder,
   sequenceStart,
+  setHighlighter,
   setSequenceStart,
   setStepNumber,
   startSequence,
@@ -13,6 +14,7 @@ import {
   type ArrowHead,
   type BubbleShape,
   type Doc,
+  type Highlighter,
   type StepShape,
 } from "../core/types";
 import { Icon } from "./Icon";
@@ -49,9 +51,10 @@ const FONT_TOGGLES = [
 /** Options of the selected annotation, or of the next one to be drawn. */
 export function Properties(props: Props) {
   const { doc, tool, style, selected, onStyle, onCommit } = props;
-  const type = selected?.type ?? tool;
+  const nextType = tool === "highlight" && style.highlighter === "marker" ? "marker" : tool;
+  const type = selected?.type ?? nextType;
   const key = sizeKey(type);
-  const isHighlight = type === "highlight";
+  const isHighlight = type === "highlight" || type === "marker";
   const hasColor = key !== null || isHighlight;
 
   /** Applies to the selection and becomes the default for what comes next. */
@@ -69,7 +72,7 @@ export function Properties(props: Props) {
 
   const color =
     selected && "color" in selected ? selected.color : isHighlight ? style.highlight : style.color;
-  const size = selected && "size" in selected ? selected.size : key ? style[key] : 0;
+  const size = selected && "size" in selected ? Math.round(selected.size) : key ? style[key] : 0;
   const text = selected?.type === "text" ? selected : style;
   const sequence = selected?.type === "step" ? selected.sequence : doc.sequenceStarts.length - 1;
 
@@ -95,6 +98,22 @@ export function Properties(props: Props) {
             onChange={(e) => setColor(e.target.value)}
           />
         </div>
+      )}
+      {isHighlight && (
+        <label>
+          Style
+          <select
+            value={type === "marker" ? "marker" : "box"}
+            onChange={(e) => {
+              const highlighter = e.target.value as Highlighter;
+              onStyle({ highlighter });
+              if (selected) onCommit((d) => setHighlighter(d, selected.id, highlighter));
+            }}
+          >
+            <option value="marker">Marker</option>
+            <option value="box">Box</option>
+          </select>
+        </label>
       )}
       {key && (
         <label>

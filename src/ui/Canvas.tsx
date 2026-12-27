@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 import { Circle, Group, Rect as KonvaRect, Layer, Shape, Stage } from "react-konva";
-import { bubbleOf, LINE_HEIGHT, textBox, textFont } from "../core/bounds";
+import { bubbleOf, LINE_HEIGHT, paintedBounds, textBox, textFont } from "../core/bounds";
 import {
   addObject,
   addStep,
@@ -251,7 +251,11 @@ export function Canvas(props: Props) {
     if (tool === "line") setDraft({ id, type: "line", a: at, b: at, color, size });
     if (tool === "pen") setDraft({ id, type: "pen", points: [at], color, size });
     if (tool === "rect") setDraft({ id, type: "rect", box, color, size });
-    if (tool === "highlight") setDraft({ id, type: "highlight", box, color: style.highlight });
+    if (tool === "highlight") {
+      const color = style.highlight;
+      if (style.highlighter === "box") setDraft({ id, type: "highlight", box, color });
+      else setDraft({ id, type: "marker", points: [at], color, size: style.marker });
+    }
     if (tool === "crop") setCropDraft(box);
   };
 
@@ -266,7 +270,10 @@ export function Canvas(props: Props) {
       if (d.type === "arrow" || d.type === "line") {
         return { ...d, b: e.evt.shiftKey ? snapAngle(from, at) : at };
       }
-      if (d.type === "pen") return { ...d, points: [...d.points, at] };
+      if (d.type === "marker" && e.evt.shiftKey) {
+        return { ...d, points: [from, snapAngle(from, at)] };
+      }
+      if (d.type === "pen" || d.type === "marker") return { ...d, points: [...d.points, at] };
       if (d.type === "rect" || d.type === "highlight") return { ...d, box: rectFrom(from, at) };
       return d;
     });
@@ -536,6 +543,8 @@ function boundsOf(object: Annotation): Rect | null {
         { x: Math.max(...xs), y: Math.max(...ys) },
       );
     }
+    case "marker":
+      return paintedBounds(object);
     case "rect":
     case "highlight":
     case "image":
@@ -575,7 +584,7 @@ function AnnotationShape(props: {
           for (const p of bubbleOf(object)?.outline ?? []) context.lineTo(p.x, p.y);
           context.closePath();
           context.fillShape(shape);
-        } else if (object.type === "pen") {
+        } else if (object.type === "pen" || object.type === "marker") {
           for (const p of object.points) context.lineTo(p.x, p.y);
           context.strokeShape(shape);
         } else if (box) {

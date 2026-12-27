@@ -24,6 +24,8 @@ drag the handle at the tip to point the tail. Its outline has the color of the t
 another one. With **Shadow** on, **Copy** adds a soft shadow around the
 picture; saved files stay without it.
 
+The highlighter is a freehand marker (hold Shift for a straight line) or a box; choose under **Style**.
+
 Arrows can have a different head at each end; choose them under **Start** and **End** at the top.
 
 Click a number to select it, drag a corner to resize it, or right-click it to type another number.

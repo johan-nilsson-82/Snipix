@@ -8,6 +8,7 @@ import {
   placeImage,
   removeObject,
   reorder,
+  setHighlighter,
   setSequenceStart,
   setStepNumber,
   startSequence,
@@ -197,6 +198,17 @@ describe("pictures that stick out", () => {
       height: 160,
     });
   });
+});
+
+test("a highlight can change between box and marker without moving", () => {
+  const box = { x: 50, y: 60, width: 200, height: 30 };
+  const doc = addObject(base, { id: "h", type: "highlight", box, color: "#ffe14d" });
+  const marker = setHighlighter(doc, "h", "marker");
+  expect(marker.objects[0]).toMatchObject({ type: "marker", size: 30, color: "#ffe14d" });
+  const back = setHighlighter(marker, "h", "box").objects[0] as { box: typeof box };
+  for (const key of ["x", "y", "width", "height"] as const) {
+    expect(back.box[key]).toBeCloseTo(box[key], 5);
+  }
 });
 
 describe("undo history", () => {

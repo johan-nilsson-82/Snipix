@@ -10,6 +10,7 @@ import {
 } from "./bounds";
 import { viewRect } from "./doc";
 import { distance } from "./geometry";
+import { markerShapes } from "./marker";
 import type {
   Annotation,
   ArrowHead,
@@ -66,6 +67,18 @@ export function drawObject(ctx: Context, object: Annotation, images: ImageLookup
       ctx.fillRect(x, y, width, height);
       break;
     }
+    case "marker":
+      ctx.globalCompositeOperation = "multiply";
+      ctx.beginPath();
+      for (const shape of markerShapes(object.points, object.size)) {
+        shape.forEach((p, i) => {
+          if (i === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        });
+        ctx.closePath();
+      }
+      ctx.fill();
+      break;
     case "text":
       drawText(ctx, object);
       break;

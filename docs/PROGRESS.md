@@ -35,6 +35,7 @@ through the WebView2 debugging port.
 - Resizing a number by its corners, right-click menu, and dragging a thumbnail onto the picture.
 - Inserted images and drawings that stick out enlarge the picture; the saved PNG is transparent there.
 - Arrow heads chosen separately for each end, head size and swapping ends.
+- Highlighter as freehand marker, straight with Shift, and switching a highlight between marker and box.
 - Speech bubbles: both shapes, growing while typing, moving the tail and the whole bubble,
   fill and outline colors.
 - Text font, bold, italic and underline.

@@ -204,6 +204,8 @@ test("the bounds match what is really painted", () => {
   const objects: Annotation[] = [
     { ...style, type: "line", a, b: { x: 260, y: 230 } },
     { ...style, type: "pen", points: [a, { x: 200, y: 90 }, { x: 250, y: 260 }] },
+    { ...style, type: "marker", points: [a, { x: 210, y: 150 }, { x: 190, y: 240 }], size: 40 },
+    { ...style, type: "marker", points: [a], size: 40 },
     { ...style, type: "rect", box },
     { ...style, type: "highlight", box },
     { ...style, ...font, ...plain, type: "text", at: a, text: "fjord", size: 60 },
@@ -297,4 +299,23 @@ test("a bubble's outline follows the text color until it gets its own", () => {
   };
   expect(outlinePixel(null)).toEqual([255, 0, 0, 255]);
   expect(outlinePixel("#0000ff")).toEqual([0, 0, 255, 255]);
+});
+
+test("a marker crossing itself is not darker and keeps what is below readable", () => {
+  const points = [
+    { x: 40, y: 50 },
+    { x: 150, y: 50 },
+    { x: 150, y: 60 },
+    { x: 40, y: 50 },
+    { x: 150, y: 40 },
+  ];
+  const at = render(
+    addObject(base, { id: "m", type: "marker", points, color: "#ffe14d", size: 30 }),
+  );
+  // Each channel is multiplied with the color exactly once.
+  const [r = 0, g = 0, b = 0] = at(90, 50);
+  expect(Math.abs(r - 90)).toBeLessThanOrEqual(1);
+  expect(Math.abs(g - (50 * 225) / 255)).toBeLessThanOrEqual(1);
+  expect(Math.abs(b - (40 * 77) / 255)).toBeLessThanOrEqual(1);
+  expect(at(90, 90)).toEqual([90, 90, 40, 255]);
 });

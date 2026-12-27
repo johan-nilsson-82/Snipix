@@ -48,10 +48,18 @@ export interface RectObject extends Base {
   color: string;
   size: number;
 }
+export type Highlighter = "box" | "marker";
 export interface HighlightObject extends Base {
   type: "highlight";
   box: Rect;
   color: string;
+}
+/** Freehand stroke of a highlighter pen; `size` is the height of its tip. */
+export interface MarkerObject extends Base {
+  type: "marker";
+  points: Point[];
+  color: string;
+  size: number;
 }
 export interface PenObject extends Base {
   type: "pen";
@@ -106,6 +114,7 @@ export type Annotation =
   | LineObject
   | RectObject
   | HighlightObject
+  | MarkerObject
   | PenObject
   | TextObject
   | StepObject

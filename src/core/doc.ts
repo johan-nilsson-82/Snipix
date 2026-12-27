@@ -1,6 +1,6 @@
 import { paintedBounds } from "./bounds";
 import { clamp, translate, unionRect } from "./geometry";
-import type { Annotation, Doc, ImageObject, Point, Rect, StepObject } from "./types";
+import type { Annotation, Doc, Highlighter, ImageObject, Point, Rect, StepObject } from "./types";
 
 export type NewAnnotation = Annotation extends infer T
   ? T extends Annotation
@@ -131,6 +131,26 @@ export function startSequence(doc: Doc): Doc {
 /** Exchange the heads of an arrow; the arrow itself stays where it is. */
 export const swapEnds = (doc: Doc, id: string): Doc =>
   updateObject(doc, id, (o) => (o.type === "arrow" ? { ...o, start: o.end, end: o.start } : o));
+
+/** Turn a highlighted box into a marker stroke over the same area, or back. */
+export const setHighlighter = (doc: Doc, id: string, highlighter: Highlighter): Doc =>
+  updateObject(doc, id, (o) => {
+    const { color } = o as { color: string };
+    if (o.type === "marker" && highlighter === "box") {
+      return { id, type: "highlight", color, box: paintedBounds(o) };
+    }
+    if (o.type === "highlight" && highlighter === "marker") {
+      const { x, y, width, height } = o.box;
+      const inset = Math.min(height * 0.22, width / 2);
+      const middle = y + height / 2;
+      const points = [
+        { x: x + inset, y: middle },
+        { x: x + width - inset, y: middle },
+      ];
+      return { id, type: "marker", color, size: height, points };
+    }
+    return o;
+  });
 
 export type Order = "front" | "forward" | "backward" | "back";
 

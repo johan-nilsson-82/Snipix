@@ -1,5 +1,6 @@
 import { bubbleBody, bubbleOutline } from "./bubble";
 import { distance } from "./geometry";
+import { markerTip } from "./marker";
 import type {
   Annotation,
   ArrowHead,
@@ -161,6 +162,12 @@ export function paintedBounds(object: Annotation): Rect {
       return around([object.a, object.b].map((p) => ({ ...p, r: object.size / 2 })));
     case "pen":
       return around(object.points.map((p) => ({ ...p, r: object.size / 2 })));
+    case "marker": {
+      const tip = markerTip(object.size);
+      return around(
+        object.points.flatMap((p) => tip.map((t) => ({ x: p.x + t.x, y: p.y + t.y, r: 0 }))),
+      );
+    }
     case "step":
       return around([{ ...object.at, r: object.size }]);
     case "text":

@@ -1,5 +1,12 @@
 import { DEFAULT_FONT } from "../core/bounds";
-import type { ArrowHead, BubbleShape, BubbleStyle, FontStyle, StepShape } from "../core/types";
+import type {
+  ArrowHead,
+  BubbleShape,
+  BubbleStyle,
+  FontStyle,
+  Highlighter,
+  StepShape,
+} from "../core/types";
 import type { IconName } from "./Icon";
 
 export type Tool =
@@ -25,6 +32,8 @@ export interface Style extends FontStyle, BubbleStyle {
   step: number;
   digits: number;
   highlight: string;
+  highlighter: Highlighter;
+  marker: number;
   start: ArrowHead;
   end: ArrowHead;
   headSize: number;
@@ -40,6 +49,8 @@ export const DEFAULT_STYLE: Style = {
   step: 24,
   digits: 100,
   highlight: "#ffe14d",
+  highlighter: "marker",
+  marker: 32,
   start: "none",
   end: "triangle",
   headSize: 100,
@@ -86,11 +97,16 @@ export const FONTS = [
   "Verdana",
 ];
 
-export const SIZE_LIMITS = { stroke: [1, 60], text: [8, 300], step: [8, 200] } as const;
+export const SIZE_LIMITS = {
+  stroke: [1, 60],
+  text: [8, 300],
+  step: [8, 200],
+  marker: [6, 200],
+} as const;
 export type SizeKey = keyof typeof SIZE_LIMITS;
 
 export function sizeKey(type: string): SizeKey | null {
-  if (type === "text" || type === "step") return type;
+  if (type === "text" || type === "step" || type === "marker") return type;
   return ["arrow", "line", "rect", "pen"].includes(type) ? "stroke" : null;
 }
 
