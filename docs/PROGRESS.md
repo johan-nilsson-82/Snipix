@@ -8,8 +8,8 @@ Milestones refer to the [implementation plan](https://github.com/johan-nilsson-8
 | M1 Foundation | Done on Windows. CI is written but has never run |
 | M2 Capture | Done on Windows |
 | M3 Editor | Done on Windows |
-| M4 Releases | The Windows installer builds; it has not been installed, upgraded or removed. No signing or releases |
-| M5 Extras | Not started |
+| M4 Releases | The Windows installer installs, upgrades and uninstalls. Not tried on a clean machine. No signing or releases |
+| M5 Extras | Window capture, gallery and hiding private parts done on Windows. No OCR, scrolling capture or video |
 
 ## Tested on Windows 11 (build 26300), 2026-12-27
 
@@ -44,6 +44,10 @@ through the WebView2 debugging port.
 - Selecting a window or a part of it: exact sizes for a test window on a 150% display, and parts
   inside a page in Edge. Other programs were not checked one by one.
 - Gallery with 400 pictures.
+- Hiding: pixelate, blur and black out drawn over text, one of them dragged, then saved. The PNG read back
+  from disk held no readable text there.
+- Installer, run silently with a renamed test build: install, start from the Start menu, upgrade from
+  0.1.0 to 0.2.0 while running, uninstall. Settings survived; files, shortcuts and login entry were removed.
 - Thumbnail strip: lists saved captures newest first, opens or switches to them without duplicates,
   updates after saving, and drops files deleted elsewhere.
 - Hidden start (`--hidden`): no window, and the shortcut captures and saves from there. The login entry is
@@ -54,6 +58,7 @@ pixels and layer order.
 
 ## Not tested
 
+- Clicking through the installer's windows, SmartScreen warnings, and a machine without WebView2.
 - macOS and Linux: never compiled or run.
 - Displays left of or above the primary one (only unit tested), and changing displays mid-capture.
 - Tray menu clicks, the quit warning, capture delay, and the crop tool in the running app.

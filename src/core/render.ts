@@ -6,17 +6,21 @@ import {
   headPolygon,
   LINE_HEIGHT,
   openHeadTip,
+  paintedBounds,
   textFont,
 } from "./bounds";
-import { viewRect } from "./doc";
-import { distance } from "./geometry";
+import { contentRect, viewRect } from "./doc";
+import { cropRect, distance, intersects } from "./geometry";
 import { markerShapes } from "./marker";
+import { hidePixels } from "./redact";
 import type {
   Annotation,
   ArrowHead,
   ArrowObject,
   Doc,
   Point,
+  Rect,
+  RedactObject,
   StepObject,
   TextObject,
 } from "./types";
@@ -30,16 +34,87 @@ export type ImageSource = CanvasImageSource & { width: number; height: number };
 export type ImageLookup = ReadonlyMap<string, ImageSource>;
 
 export function renderDoc(ctx: Context, doc: Doc, images: ImageLookup) {
-  const view = viewRect(doc);
+  paint(ctx, doc, doc.objects, viewRect(doc), images);
+}
+
+/** Draws the base image and `objects`, with the corner of `area` at 0, 0. */
+function paint(ctx: Context, doc: Doc, objects: Annotation[], area: Rect, images: ImageLookup) {
   ctx.save();
-  ctx.translate(-view.x, -view.y);
+  ctx.translate(-area.x, -area.y);
   const base = images.get(doc.imageId);
   if (base) ctx.drawImage(base, 0, 0);
-  for (const object of doc.objects) drawObject(ctx, object, images);
+  for (const object of objects) {
+    if (object.type === "redact") drawRedaction(ctx, object, doc, images);
+    else drawObject(ctx, object, images);
+  }
   ctx.restore();
 }
 
-export function drawObject(ctx: Context, object: Annotation, images: ImageLookup) {
+let newCanvas: (width: number, height: number) => Context;
+/** Hiding needs a canvas to work on, which differs between browser and tests. */
+export const setCanvasFactory = (create: typeof newCanvas) => {
+  newCanvas = create;
+};
+
+/** Finished results. Objects never change, so one stays valid while all it covers is the same. */
+interface Patch {
+  below: Annotation[];
+  area: Rect;
+  imageId: string;
+  canvas: ImageSource;
+  opaque: boolean;
+}
+const patches = new WeakMap<RedactObject, Patch>();
+
+/**
+ * Replaces what lies beneath. This is worked out from the picture's own pixels,
+ * never from the screen, so the zoom level makes no difference.
+ */
+export function drawRedaction(ctx: Context, object: RedactObject, doc: Doc, images: ImageLookup) {
+  const area = cropRect(object.box, contentRect(doc));
+  if (!area) return;
+  const { x, y, width, height } = area;
+  if (object.look === "solid") {
+    ctx.save();
+    ctx.fillStyle = "#1a1a1a";
+    ctx.fillRect(x, y, width, height);
+    ctx.restore();
+    return;
+  }
+  const index = doc.objects.findIndex((o) => o.id === object.id);
+  const below = doc.objects
+    .slice(0, index < 0 ? undefined : index)
+    .filter((o) => intersects(paintedBounds(o), area));
+  let patch = patches.get(object);
+  if (
+    !patch ||
+    patch.imageId !== doc.imageId ||
+    !sameRect(patch.area, area) ||
+    patch.below.length !== below.length ||
+    patch.below.some((o, i) => o !== below[i])
+  ) {
+    const work = newCanvas(width, height);
+    paint(work, doc, below, area, images);
+    const pixels = work.getImageData(0, 0, width, height);
+    const smooth = object.look === "blur";
+    const opaque = hidePixels(pixels.data, width, height, object.size, smooth);
+    work.putImageData(pixels, 0, 0);
+    patch = { below, area, imageId: doc.imageId, canvas: work.canvas, opaque };
+    patches.set(object, patch);
+  }
+  // The original must not show through where the picture is transparent.
+  if (!patch.opaque) ctx.clearRect(x, y, width, height);
+  ctx.drawImage(patch.canvas, x, y);
+}
+
+const sameRect = (a: Rect, b: Rect) =>
+  a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+
+export function drawObject(
+  ctx: Context,
+  object: Exclude<Annotation, RedactObject>,
+  images: ImageLookup,
+) {
   ctx.save();
   ctx.lineCap = "round";
   ctx.lineJoin = "round";

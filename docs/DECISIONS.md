@@ -29,3 +29,7 @@
    match the frozen picture. Parts are looked up while pointing, with a time limit. A program that
    does not describe its contents still offers its whole window. The picture is cut from the screen,
    so anything covering the window is included. macOS and Linux only have dragging.
+11. **Hiding replaces pixels.** Pixelate and blur are both made from averages of blocks of at least
+   12 pixels, calculated from everything beneath, so the export holds nothing finer. Averages can
+   still help someone guess short text in a known font, so the editor recommends Black out for
+   passwords. The capture on disk stays as it was until the picture is saved.

@@ -30,8 +30,9 @@ import {
   resizeBox,
   resizeMarker,
   snapAngle,
+  translate,
 } from "../core/geometry";
-import { type Context, drawBubble, drawObject, SHADOW } from "../core/render";
+import { type Context, drawBubble, drawObject, drawRedaction, SHADOW } from "../core/render";
 import type { Annotation, Doc, Point, Rect, TextObject } from "../core/types";
 import { createCanvas, images } from "../platform/images";
 import { CAPTURE_DRAG } from "./Filmstrip";
@@ -256,6 +257,8 @@ export function Canvas(props: Props) {
       if (style.highlighter === "box") setDraft({ id, type: "highlight", box, color });
       else setDraft({ id, type: "marker", points: [at], color, size: style.marker });
     }
+    if (tool === "redact")
+      setDraft({ id, type: "redact", box, look: style.look, size: style.redact });
     if (tool === "crop") setCropDraft(box);
   };
 
@@ -274,7 +277,9 @@ export function Canvas(props: Props) {
         return { ...d, points: [from, snapAngle(from, at)] };
       }
       if (d.type === "pen" || d.type === "marker") return { ...d, points: [...d.points, at] };
-      if (d.type === "rect" || d.type === "highlight") return { ...d, box: rectFrom(from, at) };
+      if (d.type === "rect" || d.type === "highlight" || d.type === "redact") {
+        return { ...d, box: rectFrom(from, at) };
+      }
       return d;
     });
   };
@@ -316,6 +321,7 @@ export function Canvas(props: Props) {
     .map((o) => (draft?.id === o.id ? draft : o))
     .filter((o) => o.id !== editing?.id);
   if (draft && !findObject(doc, draft.id)) shown.push(draft);
+  const shownDoc = { ...doc, objects: shown };
   const selected = shown.find((o) => o.id === selectedId);
 
   const reshape = (next: Annotation, done: boolean) => {
@@ -415,6 +421,7 @@ export function Canvas(props: Props) {
               >
                 <AnnotationShape
                   object={object}
+                  doc={shownDoc}
                   interactive={tool === "select" || (tool === "step" && object.type === "step")}
                   scale={scale}
                   onSelect={() => onSelect(object.id)}
@@ -518,7 +525,7 @@ function isDrawn(object: Annotation, minimum: number): boolean {
   if (object.type === "arrow" || object.type === "line") {
     return distance(object.a, object.b) >= minimum;
   }
-  if (object.type === "rect" || object.type === "highlight") {
+  if (object.type === "rect" || object.type === "highlight" || object.type === "redact") {
     return object.box.width >= minimum && object.box.height >= minimum;
   }
   return true;
@@ -547,6 +554,7 @@ function boundsOf(object: Annotation): Rect | null {
       return paintedBounds(object);
     case "rect":
     case "highlight":
+    case "redact":
     case "image":
       return object.box;
     default:
@@ -556,6 +564,7 @@ function boundsOf(object: Annotation): Rect | null {
 
 function AnnotationShape(props: {
   object: Annotation;
+  doc: Doc;
   interactive: boolean;
   scale: number;
   onSelect: () => void;
@@ -563,7 +572,7 @@ function AnnotationShape(props: {
   onMove: (dx: number, dy: number) => void;
   onEdit: () => void;
 }) {
-  const { object, interactive, scale, onSelect, onMoveStart, onMove, onEdit } = props;
+  const { object, doc, interactive, scale, onSelect, onMoveStart, onMove, onEdit } = props;
   return (
     <Shape
       id={object.id}
@@ -572,7 +581,16 @@ function AnnotationShape(props: {
       fill="#000"
       // At least 14 screen pixels wide, so thin strokes are easy to grab.
       hitStrokeWidth={Math.max("size" in object ? object.size : 0, 14 / scale)}
-      sceneFunc={(context) => drawObject(native(context), object, images)}
+      sceneFunc={(context, shape) => {
+        const ctx = native(context);
+        if (object.type !== "redact") return drawObject(ctx, object, images);
+        // While it is dragged it has to hide what is under it now.
+        const { x, y } = shape.position();
+        ctx.save();
+        ctx.translate(-x, -y);
+        drawRedaction(ctx, x || y ? translate(object, x, y) : object, doc, images);
+        ctx.restore();
+      }}
       hitFunc={(context, shape) => {
         context.beginPath();
         const box = boundsOf(object);

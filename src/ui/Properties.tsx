@@ -15,6 +15,7 @@ import {
   type BubbleShape,
   type Doc,
   type Highlighter,
+  type RedactLook,
   type StepShape,
 } from "../core/types";
 import { Icon } from "./Icon";
@@ -24,6 +25,7 @@ import {
   COLORS,
   FONTS,
   HEAD_LABELS,
+  LOOKS,
   SIZE_LIMITS,
   type Style,
   sizeKey,
@@ -53,9 +55,10 @@ export function Properties(props: Props) {
   const { doc, tool, style, selected, onStyle, onCommit } = props;
   const nextType = tool === "highlight" && style.highlighter === "marker" ? "marker" : tool;
   const type = selected?.type ?? nextType;
-  const key = sizeKey(type);
+  const look = selected?.type === "redact" ? selected.look : style.look;
+  const key = type === "redact" && look === "solid" ? null : sizeKey(type);
   const isHighlight = type === "highlight" || type === "marker";
-  const hasColor = key !== null || isHighlight;
+  const hasColor = (key !== null && type !== "redact") || isHighlight;
 
   /** Applies to the selection and becomes the default for what comes next. */
   const change = (name: string, forNext: Partial<Style>, forSelected: object) => {
@@ -115,9 +118,27 @@ export function Properties(props: Props) {
           </select>
         </label>
       )}
+      {type === "redact" && (
+        <label>
+          Style
+          <select
+            value={look}
+            onChange={(e) => {
+              const next = { look: e.target.value as RedactLook };
+              change("look", next, next);
+            }}
+          >
+            {Object.entries(LOOKS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {key && (
         <label>
-          Size
+          {type === "redact" ? "Strength" : "Size"}
           <input
             type="range"
             min={SIZE_LIMITS[key][0]}
@@ -326,6 +347,11 @@ export function Properties(props: Props) {
           />
           Lock aspect ratio
         </label>
+      )}
+      {type === "redact" && (
+        <span className="hint">
+          Use Black out for passwords. The saved file changes when you save.
+        </span>
       )}
       {type === "crop" && (
         <>

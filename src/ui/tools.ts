@@ -5,12 +5,13 @@ import type {
   BubbleStyle,
   FontStyle,
   Highlighter,
+  RedactLook,
   StepShape,
 } from "../core/types";
 import type { IconName } from "./Icon";
 
 export type Tool =
-  "select" | "arrow" | "line" | "rect" | "text" | "step" | "pen" | "highlight" | "crop";
+  "select" | "arrow" | "line" | "rect" | "text" | "step" | "pen" | "highlight" | "redact" | "crop";
 
 export const TOOLS: { id: Tool & IconName; label: string; key: string }[] = [
   { id: "select", label: "Select and move", key: "v" },
@@ -21,6 +22,7 @@ export const TOOLS: { id: Tool & IconName; label: string; key: string }[] = [
   { id: "step", label: "Numbered step", key: "n" },
   { id: "pen", label: "Pen", key: "p" },
   { id: "highlight", label: "Highlight", key: "h" },
+  { id: "redact", label: "Hide (blur or pixelate)", key: "b" },
   { id: "crop", label: "Crop", key: "c" },
 ];
 
@@ -34,6 +36,8 @@ export interface Style extends FontStyle, BubbleStyle {
   highlight: string;
   highlighter: Highlighter;
   marker: number;
+  redact: number;
+  look: RedactLook;
   start: ArrowHead;
   end: ArrowHead;
   headSize: number;
@@ -51,6 +55,8 @@ export const DEFAULT_STYLE: Style = {
   highlight: "#ffe14d",
   highlighter: "marker",
   marker: 32,
+  redact: 24,
+  look: "pixelate",
   start: "none",
   end: "triangle",
   headSize: 100,
@@ -79,6 +85,12 @@ export const BUBBLES: Record<BubbleShape, string> = {
   square: "Square",
 };
 
+export const LOOKS: Record<RedactLook, string> = {
+  pixelate: "Pixelate",
+  blur: "Blur",
+  solid: "Black out",
+};
+
 export const FONTS = [
   "Segoe UI",
   "Arial",
@@ -102,11 +114,13 @@ export const SIZE_LIMITS = {
   text: [8, 300],
   step: [8, 200],
   marker: [6, 200],
+  // Smaller blocks could leave text readable.
+  redact: [12, 100],
 } as const;
 export type SizeKey = keyof typeof SIZE_LIMITS;
 
 export function sizeKey(type: string): SizeKey | null {
-  if (type === "text" || type === "step" || type === "marker") return type;
+  if (type === "text" || type === "step" || type === "marker" || type === "redact") return type;
   return ["arrow", "line", "rect", "pen"].includes(type) ? "stroke" : null;
 }
 

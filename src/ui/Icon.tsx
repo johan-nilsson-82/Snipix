@@ -7,6 +7,7 @@ const PATHS = {
   step: "M12 3a9 9 0 100 18 9 9 0 000-18M10 9.500l2.500-1.500v8",
   pen: "M4 20l1-4L16 5l3 3L8 19z",
   highlight: "M4 20h16M7 15l8-10 4 3-8 9H7z",
+  redact: "M4 4h16v16H4zM4 12h16M12 4v16M4 4l8 8M12 12l8 8",
   crop: "M7 2v15h15M2 7h15v15",
   undo: "M9 7L4 12l5 5M4 12h10a6 6 0 016 6",
   redo: "M15 7l5 5-5 5M20 12H10a6 6 0 00-6 6",

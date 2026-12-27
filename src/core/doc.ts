@@ -14,18 +14,21 @@ export function createDoc(imageId: string, width: number, height: number): Doc {
   return { imageId, width, height, crop: null, objects: [], sequenceStarts: [1] };
 }
 
-/** The base image plus everything that sticks out of it. */
+/** The base image plus everything that sticks out of it. Hiding adds nothing to a picture. */
 export function contentRect(doc: Doc): Rect {
   const base: Rect = { x: 0, y: 0, width: doc.width, height: doc.height };
-  return doc.objects.reduce((area, o) => unionRect(area, paintedBounds(o)), base);
+  return doc.objects.reduce(
+    (area, o) => (o.type === "redact" ? area : unionRect(area, paintedBounds(o))),
+    base,
+  );
 }
 
 /** The visible, exported area. Parts without any image are transparent. */
 export const viewRect = (doc: Doc): Rect => doc.crop ?? contentRect(doc);
 
-/** Images are aligned to whole pixels, which keeps them sharp. */
+/** Whole pixels keep images sharp, and leave no half-hidden edges. */
 function aligned(object: Annotation): Annotation {
-  if (object.type !== "image") return object;
+  if (object.type !== "image" && object.type !== "redact") return object;
   const { x, y, width, height } = object.box;
   const box = {
     x: Math.round(x),
@@ -38,7 +41,7 @@ function aligned(object: Annotation): Annotation {
 
 /** An existing crop grows to show an object that was just placed. */
 const cropAround = (doc: Doc, object: Annotation) =>
-  doc.crop && unionRect(doc.crop, paintedBounds(object));
+  object.type === "redact" ? doc.crop : doc.crop && unionRect(doc.crop, paintedBounds(object));
 
 export const findObject = (doc: Doc, id: string | null) => doc.objects.find((o) => o.id === id);
 

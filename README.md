@@ -28,6 +28,10 @@ picture; saved files stay without it.
 
 The highlighter is a freehand marker (hold Shift for a straight line) or a box; choose under **Style**.
 
+**Hide** pixelates, blurs or blacks out a part of the picture, including annotations beneath it. Use
+**Black out** for passwords and numbers: pixelated or blurred text can sometimes be guessed. A capture is
+saved right away, so its file still shows everything until you save again.
+
 Arrows can have a different head at each end; choose them under **Start** and **End** at the top.
 
 Click a number to select it, drag a corner to resize it, or right-click it to type another number.
@@ -42,7 +46,7 @@ Annotations become part of the picture when saved, so a reopened file cannot und
 Screenshots go to `Pictures\Snipix`; change the folder in Settings.
 
 In the editor: `V` select, `A` arrow, `L` line, `R` box, `T` text, `N` numbered step, `P` pen,
-`H` highlight, `C` crop. `Ctrl+V` pastes an image as a layer, `[` and `]` change layer order,
+`H` highlight, `B` hide, `C` crop. `Ctrl+V` pastes an image as a layer, `[` and `]` change layer order,
 `Shift` snaps lines to 45° or temporarily switches the aspect lock, `Ctrl`+wheel zooms and
 the middle mouse button pans. Snipix starts in the tray when you sign in, so the shortcut works in any
 program (turn this off in Settings). Closing the window keeps it running; quit from the tray menu.

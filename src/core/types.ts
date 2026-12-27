@@ -61,6 +61,14 @@ export interface MarkerObject extends Base {
   color: string;
   size: number;
 }
+export type RedactLook = "pixelate" | "blur" | "solid";
+/** Hides everything beneath it; `size` is how coarse the result is. */
+export interface RedactObject extends Base {
+  type: "redact";
+  box: Rect;
+  look: RedactLook;
+  size: number;
+}
 export interface PenObject extends Base {
   type: "pen";
   points: Point[];
@@ -115,6 +123,7 @@ export type Annotation =
   | RectObject
   | HighlightObject
   | MarkerObject
+  | RedactObject
   | PenObject
   | TextObject
   | StepObject

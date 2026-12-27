@@ -87,6 +87,9 @@ export function unionRect(a: Rect, b: Rect): Rect {
   };
 }
 
+export const intersects = (a: Rect, b: Rect) =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
 /** Whole-pixel crop inside `bounds`, or null when nothing is left. */
 export function cropRect(area: Rect, bounds: Rect): Rect | null {
   const right = bounds.x + bounds.width;
