@@ -7,6 +7,8 @@ export interface Pixels {
   width: number;
   height: number;
   data: Uint8ClampedArray<ArrayBuffer>;
+  /** File the image was saved to, if any. */
+  path?: string;
 }
 
 export function createCanvas(width: number, height: number): [HTMLCanvasElement, Context] {
@@ -18,22 +20,29 @@ export function createCanvas(width: number, height: number): [HTMLCanvasElement,
   return [canvas, ctx];
 }
 
-/** Wire format shared with Rust: width, height (u32 LE), then RGBA rows. */
+/** Wire format shared with Rust: width, height (u32 LE), RGBA rows, optional file path. */
 export function unpack(buffer: ArrayBuffer): Pixels {
   const header = new DataView(buffer);
+  const width = header.getUint32(0, true);
+  const height = header.getUint32(4, true);
+  const size = width * height * 4;
+  const path = new TextDecoder().decode(new Uint8Array(buffer, 8 + size));
   return {
-    width: header.getUint32(0, true),
-    height: header.getUint32(4, true),
-    data: new Uint8ClampedArray(buffer, 8),
+    width,
+    height,
+    data: new Uint8ClampedArray(buffer, 8, size),
+    path: path || undefined,
   };
 }
 
-export function pack({ width, height, data }: Pixels): Uint8Array<ArrayBuffer> {
-  const bytes = new Uint8Array(8 + data.length);
+export function pack({ width, height, data, path = "" }: Pixels): Uint8Array<ArrayBuffer> {
+  const text = new TextEncoder().encode(path);
+  const bytes = new Uint8Array(8 + data.length + text.length);
   const header = new DataView(bytes.buffer);
   header.setUint32(0, width, true);
   header.setUint32(4, height, true);
   bytes.set(data, 8);
+  bytes.set(text, 8 + data.length);
   return bytes;
 }
 

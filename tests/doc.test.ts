@@ -150,6 +150,23 @@ describe("undo history", () => {
     expect(isUnsaved(changed.tabs[0]!)).toBe(true);
     expect(isUnsaved(workspaceReducer(changed, { type: "undo" }).tabs[0]!)).toBe(false);
   });
+  test("a capture that was saved automatically opens as saved, under its file name", () => {
+    const path = "C:\\Pictures\\Snipix\\image7.png";
+    const state = workspaceReducer(open, { type: "open", id: "c", name: "x", doc: base, path });
+    const tab = state.tabs[1]!;
+    expect([tab.name, tab.path, isUnsaved(tab)]).toEqual(["image7", path, false]);
+  });
+  test("copying keeps the file, saving sets it", () => {
+    const saved = workspaceReducer(open, {
+      type: "saved",
+      id: "t",
+      doc: base,
+      path: "/p/image2.png",
+    });
+    expect(saved.tabs[0]!.name).toBe("image2");
+    const copied = workspaceReducer(saved, { type: "saved", id: "t", doc: base });
+    expect(copied.tabs[0]!.path).toBe("/p/image2.png");
+  });
   test("images used only by undone versions are kept", () => {
     const inserted = workspaceReducer(open, {
       type: "commit",

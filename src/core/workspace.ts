@@ -6,6 +6,8 @@ const LIMIT = 200;
 export interface Tab {
   id: string;
   name: string;
+  /** File that saving updates; null until the image is saved. */
+  path: string | null;
   doc: Doc;
   past: Doc[];
   future: Doc[];
@@ -21,14 +23,14 @@ export interface Workspace {
 }
 
 export type WorkspaceAction =
-  | { type: "open"; id: string; name: string; doc: Doc }
+  | { type: "open"; id: string; name: string; doc: Doc; path?: string }
   | { type: "close"; id: string }
   | { type: "activate"; id: string }
   | { type: "commit"; id: string; change: (doc: Doc) => Doc; mergeKey?: string }
   | { type: "settle" }
   | { type: "undo" }
   | { type: "redo" }
-  | { type: "saved"; id: string; doc: Doc };
+  | { type: "saved"; id: string; doc: Doc; path?: string };
 
 export const emptyWorkspace: Workspace = { tabs: [], activeId: null };
 
@@ -43,6 +45,9 @@ export function imagesOf(tab: Tab): Set<string> {
   }
   return ids;
 }
+
+/** File name without folder and extension. */
+const fileTitle = (path: string) => path.replace(/^.*[\\/]/, "").replace(/\.png$/i, "");
 
 const mapTab = (state: Workspace, id: string | null, change: (tab: Tab) => Tab): Workspace => ({
   ...state,
@@ -64,8 +69,17 @@ function commit(tab: Tab, doc: Doc, mergeKey: string | null): Tab {
 export function workspaceReducer(state: Workspace, action: WorkspaceAction): Workspace {
   switch (action.type) {
     case "open": {
-      const { id, name, doc } = action;
-      const tab: Tab = { id, name, doc, past: [], future: [], saved: null, mergeKey: null };
+      const { id, name, doc, path = null } = action;
+      const tab: Tab = {
+        id,
+        name: path ? fileTitle(path) : name,
+        path,
+        doc,
+        past: [],
+        future: [],
+        saved: path ? doc : null,
+        mergeKey: null,
+      };
       return { tabs: [...state.tabs, tab], activeId: id };
     }
     case "close": {
@@ -101,6 +115,10 @@ export function workspaceReducer(state: Workspace, action: WorkspaceAction): Wor
         return { ...t, doc, past: [...t.past, t.doc], future, mergeKey: null };
       });
     case "saved":
-      return mapTab(state, action.id, (t) => ({ ...t, saved: action.doc }));
+      return mapTab(state, action.id, (t) => ({
+        ...t,
+        saved: action.doc,
+        ...(action.path && { path: action.path, name: fileTitle(action.path) }),
+      }));
   }
 }

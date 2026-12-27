@@ -358,6 +358,10 @@ dialog h2 {
   min-height: 32px;
   margin: 10px 0;
 }
+.path {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 .buttons {
   display: flex;
   flex-wrap: wrap;
@@ -365,14 +369,6 @@ dialog h2 {
   gap: 8px;
   margin-top: 20px;
 }
-.preview {
-  display: block;
-  max-width: 100%;
-  max-height: 45vh;
-  margin: 0 auto;
-  border: 1px solid var(--border);
-}
-
 .overlay {
   position: fixed;
   inset: 0;

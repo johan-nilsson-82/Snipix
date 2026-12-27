@@ -1,6 +1,12 @@
 //! Clipboard and PNG output, plus the raw pixel format used over IPC.
 
-use std::{borrow::Cow, fs, io::Cursor, path::Path, sync::Mutex};
+use std::{
+    borrow::Cow,
+    fs::{self, File},
+    io::{Cursor, ErrorKind, Write},
+    path::{Path, PathBuf},
+    sync::Mutex,
+};
 
 use arboard::{Clipboard, ImageData};
 use image::{ImageFormat, RgbaImage};
@@ -53,43 +59,100 @@ impl ClipboardState {
     }
 }
 
-pub fn write_png(image: &RgbaImage, path: &Path) -> AppResult<()> {
+fn encode_png(image: &RgbaImage) -> AppResult<Vec<u8>> {
     let mut png = Cursor::new(Vec::new());
     image
         .write_to(&mut png, ImageFormat::Png)
         .map_err(|e| AppError::File(format!("The image could not be encoded: {e}")))?;
-    fs::write(path, png.into_inner())
-        .map_err(|e| AppError::File(format!("Could not save {}: {e}", path.display())))
+    Ok(png.into_inner())
 }
 
-/// First free name of the form `Snipix 1.png`, so saving never suggests
-/// overwriting an earlier screenshot.
-pub fn unused_name(folder: Option<&Path>) -> String {
-    (1..)
-        .map(|n| format!("Snipix {n}.png"))
-        .find(|name| !folder.is_some_and(|f| f.join(name).exists()))
-        .unwrap()
+fn file_error(path: &Path, error: std::io::Error) -> AppError {
+    AppError::File(format!("Could not save {}: {error}", path.display()))
+}
+
+pub fn write_png(image: &RgbaImage, path: &Path) -> AppResult<()> {
+    fs::write(path, encode_png(image)?).map_err(|e| file_error(path, e))
+}
+
+/// Save as the next `image1.png`, `image2.png`… and return the path. Counts on
+/// from the highest existing number and never overwrites a file.
+pub fn save_numbered(image: &RgbaImage, folder: &Path) -> AppResult<PathBuf> {
+    let png = encode_png(image)?;
+    fs::create_dir_all(folder).map_err(|e| file_error(folder, e))?;
+    let mut number = next_number(folder).map_err(|e| file_error(folder, e))?;
+    loop {
+        let path = folder.join(format!("image{number}.png"));
+        match File::create_new(&path) {
+            Ok(mut file) => {
+                return match file.write_all(&png) {
+                    Ok(()) => Ok(path),
+                    Err(e) => {
+                        drop(file);
+                        let _ = fs::remove_file(&path);
+                        Err(file_error(&path, e))
+                    }
+                };
+            }
+            Err(e) if e.kind() == ErrorKind::AlreadyExists => number += 1,
+            Err(e) => return Err(file_error(&path, e)),
+        }
+    }
+}
+
+fn next_number(folder: &Path) -> std::io::Result<u64> {
+    let highest = fs::read_dir(folder)?
+        .flatten()
+        .filter_map(|entry| {
+            let name = entry.file_name().to_str()?.to_lowercase();
+            let number = name.strip_prefix("image")?.strip_suffix(".png")?;
+            number.parse::<u32>().ok()
+        })
+        .max();
+    Ok(highest.map_or(1, |n| u64::from(n) + 1))
 }
 
 /// Width and height as little-endian u32, followed by RGBA rows.
 pub fn pack(image: &RgbaImage) -> Vec<u8> {
+    pack_with_path(image, None)
+}
+
+/// Like `pack`, with the image's file path as UTF-8 text at the end.
+pub fn pack_with_path(image: &RgbaImage, path: Option<&Path>) -> Vec<u8> {
     let mut bytes = Vec::with_capacity(8 + image.as_raw().len());
     bytes.extend(image.width().to_le_bytes());
     bytes.extend(image.height().to_le_bytes());
     bytes.extend(image.as_raw());
+    if let Some(path) = path {
+        bytes.extend(path.to_string_lossy().as_bytes());
+    }
     bytes
 }
 
 pub fn unpack(bytes: &[u8]) -> AppResult<RgbaImage> {
-    let invalid = || AppError::Invalid("Malformed image data.".into());
-    let (header, pixels) = bytes.split_at_checked(8).ok_or_else(invalid)?;
+    match unpack_with_path(bytes)? {
+        (image, None) => Ok(image),
+        _ => Err(malformed()),
+    }
+}
+
+pub fn unpack_with_path(bytes: &[u8]) -> AppResult<(RgbaImage, Option<PathBuf>)> {
+    let (header, rest) = bytes.split_at_checked(8).ok_or_else(malformed)?;
     let width = u32::from_le_bytes(header[..4].try_into().unwrap());
     let height = u32::from_le_bytes(header[4..].try_into().unwrap());
-    let expected = width as u64 * height as u64 * 4;
-    if width == 0 || height == 0 || expected != pixels.len() as u64 {
-        return Err(invalid());
-    }
-    RgbaImage::from_raw(width, height, pixels.to_vec()).ok_or_else(invalid)
+    let size = usize::try_from(u64::from(width) * u64::from(height))
+        .ok()
+        .and_then(|n| n.checked_mul(4))
+        .filter(|&n| n > 0)
+        .ok_or_else(malformed)?;
+    let (pixels, path) = rest.split_at_checked(size).ok_or_else(malformed)?;
+    let path = std::str::from_utf8(path).map_err(|_| malformed())?;
+    let image = RgbaImage::from_raw(width, height, pixels.to_vec()).ok_or_else(malformed)?;
+    Ok((image, (!path.is_empty()).then(|| path.into())))
+}
+
+fn malformed() -> AppError {
+    AppError::Invalid("Malformed image data.".into())
 }
 
 #[cfg(test)]
@@ -108,12 +171,28 @@ mod tests {
     }
 
     #[test]
-    fn suggested_names_skip_existing_files() {
+    fn path_round_trips() {
+        let path = Path::new("C:/Bilder/Skärmbild/image1.png");
+        let (image, out) = unpack_with_path(&pack_with_path(&sample(), Some(path))).unwrap();
+        assert_eq!((image, out.as_deref()), (sample(), Some(path)));
+    }
+
+    #[test]
+    fn numbered_names_count_up_and_never_overwrite() {
         let dir = std::env::temp_dir().join(format!("snipix-names-{}", std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
-        assert_eq!(unused_name(Some(&dir)), "Snipix 1.png");
-        write_png(&sample(), &dir.join("Snipix 1.png")).unwrap();
-        assert_eq!(unused_name(Some(&dir)), "Snipix 2.png");
+        let folder = dir.join("created/on demand");
+        let name = || {
+            let path = save_numbered(&sample(), &folder).unwrap();
+            path.file_name().unwrap().to_str().unwrap().to_owned()
+        };
+        assert_eq!(name(), "image1.png");
+        assert_eq!(name(), "image2.png");
+        // A deleted capture leaves its number unused, so order stays meaningful.
+        fs::remove_file(folder.join("image1.png")).unwrap();
+        fs::write(folder.join("Image9.PNG"), "mine").unwrap();
+        fs::write(folder.join("image_20.png"), "").unwrap();
+        assert_eq!(name(), "image10.png");
+        assert_eq!(fs::read(folder.join("Image9.PNG")).unwrap(), b"mine");
         fs::remove_dir_all(&dir).unwrap();
     }
 

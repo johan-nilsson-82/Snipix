@@ -4,6 +4,7 @@
 //! no overlay can end up in the picture.
 
 use std::{
+    path::PathBuf,
     sync::{
         atomic::{AtomicU64, Ordering},
         Mutex,
@@ -20,7 +21,7 @@ use crate::{
     capture::Frame,
     commands,
     error::{AppError, AppResult},
-    AppState, MAIN,
+    output, AppState, MAIN,
 };
 
 const OVERLAY_PREFIX: &str = "overlay-";
@@ -37,9 +38,8 @@ pub enum Mode {
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Action {
-    Edit,
-    Copy,
     Save,
+    Copy,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -61,7 +61,7 @@ pub struct Sessions {
     next_id: AtomicU64,
     active: Mutex<Option<Active>>,
     /// Finished capture waiting for the editor to fetch it.
-    pub latest: Mutex<Option<RgbaImage>>,
+    pub latest: Mutex<Option<(RgbaImage, Option<PathBuf>)>>,
 }
 
 impl Sessions {
@@ -79,7 +79,7 @@ impl Sessions {
             .iter()
             .flat_map(|a| &a.frames)
             .find(|(l, _)| l == label)
-            .map(|(_, frame)| crate::output::pack(&frame.image))
+            .map(|(_, frame)| output::pack(&frame.image))
             .ok_or_else(|| AppError::Capture("This capture has ended.".into()))
     }
 }
@@ -139,7 +139,7 @@ fn run(app: &AppHandle, id: u64, mode: Mode, delay: Duration) -> AppResult<()> {
             return Ok(());
         }
         close(app);
-        open_in_editor(app, frames.swap_remove(current).image);
+        save_and_open(app, frames.swap_remove(current).image);
         return Ok(());
     }
 
@@ -241,27 +241,17 @@ pub fn finish(app: &AppHandle, label: &str, rect: Rect, action: Action) -> AppRe
     };
     let restore_main = close(app);
 
-    let state = app.state::<AppState>();
-    let done = match action {
-        Action::Edit => {
-            open_in_editor(app, image);
-            return Ok(());
-        }
-        Action::Copy => state.clipboard.write(&image).map(|()| true),
-        Action::Save => commands::save_with_dialog(app, &image).map(|path| path.is_some()),
-    };
-    match done {
-        Ok(true) => {
-            if restore_main {
-                show_main(app);
+    match action {
+        Action::Save => save_and_open(app, image),
+        Action::Copy => match app.state::<AppState>().clipboard.write(&image) {
+            Ok(()) if restore_main => show_main(app),
+            Ok(()) => {}
+            // Never throw a capture away because copying failed.
+            Err(error) => {
+                save_and_open(app, image);
+                fail(app, &error);
             }
-        }
-        // Never throw a capture away because saving was cancelled or failed.
-        Ok(false) => open_in_editor(app, image),
-        Err(error) => {
-            open_in_editor(app, image);
-            fail(app, &error);
-        }
+        },
     }
     Ok(())
 }
@@ -289,10 +279,20 @@ fn close(app: &AppHandle) -> bool {
     ended.is_some_and(|a| a.restore_main)
 }
 
-fn open_in_editor(app: &AppHandle, image: RgbaImage) {
-    *app.state::<AppState>().sessions.latest.lock().unwrap() = Some(image);
+/// Save without asking, then show the result in the editor. If saving fails the
+/// capture still opens, marked as unsaved.
+fn save_and_open(app: &AppHandle, image: RgbaImage) {
+    let saved = commands::save_folder(app).and_then(|dir| output::save_numbered(&image, &dir));
+    let (path, error) = match saved {
+        Ok(path) => (Some(path), None),
+        Err(error) => (None, Some(error)),
+    };
+    *app.state::<AppState>().sessions.latest.lock().unwrap() = Some((image, path));
     show_main(app);
     let _ = app.emit_to(MAIN, "capture-ready", ());
+    if let Some(error) = error {
+        fail(app, &error);
+    }
 }
 
 fn fail(app: &AppHandle, error: &AppError) {

@@ -11,7 +11,10 @@
    the overlay can open.
 5. **Steps renumber themselves.** Deleting a step closes the gap, changing a number shifts the
    others, and layer order has no effect. "New sequence" restarts at 1.
-6. **Nothing is lost silently.** A capture taken while editing asks whether to insert or open it.
-   If a direct save is cancelled or a copy fails, the capture opens in the editor.
+6. **Saved on release.** Letting go of the mouse saves the capture as the next `imageN.png` and
+   opens it in a new tab, with no dialog. Numbers count on from the highest one in the folder and
+   files are never overwritten by a capture. If saving fails the capture still opens, unsaved.
+   Fine adjustment after release is optional. This replaces the plan's "insert or open" question;
+   **Insert image** lists every open capture instead.
 7. **Minimal permissions.** The web UI may only use events and Snipix's own commands. The
    installer is per user and needs no administrator rights.

@@ -1,7 +1,7 @@
 # Snipix
 
 Local-first screenshot and annotation tool built with Tauri 2, React and TypeScript.
-Press a shortcut, select a region, annotate, then copy or save. No account, no network, no telemetry.
+Press a shortcut and drag over a region: it is saved at once as `image1.png`, `image2.png`… and opens in the editor. No account, no network, no telemetry.
 
 **Status:** MVP, tested on Windows 11 only. The macOS and Linux code has never been compiled or run.
 See [docs/PROGRESS.md](docs/PROGRESS.md) for what has been tested.
@@ -12,10 +12,14 @@ See [docs/PROGRESS.md](docs/PROGRESS.md) for what has been tested.
 | --- | --- |
 | Capture a region | `Ctrl+Shift+1` (change it in Settings), tray menu, or **Capture region** |
 | Cancel | `Esc`, right-click, or the shortcut again |
-| Adjust the selection | Arrows move it, `Shift`+arrows move the right/bottom edge, `Alt`+arrows the left/top edge. Add `Ctrl` for 10 pixels |
+| Place the pointer exactly | Arrows move it one pixel, also while dragging |
+| Adjust before saving | Turn on **Adjust the selection before saving** in Settings. Arrows move it, `Shift`+arrows move the right/bottom edge, `Alt`+arrows the left/top edge. Add `Ctrl` for 10 pixels |
 | Select by keyboard | Arrows, `Space` to start, arrows, `Enter` |
 | Magnifier zoom | Scroll wheel or `+` / `-` |
-| Finish | `Enter` or double-click to edit, `Ctrl+C` to copy, `Ctrl+S` to save |
+| Whole display | `Ctrl+A` |
+| Save changes | `Ctrl+S` updates the same file, `Ctrl+Shift+S` saves as a new one |
+
+Screenshots go to `Pictures\Snipix`; change the folder in Settings.
 
 In the editor: `V` select, `A` arrow, `L` line, `R` box, `T` text, `N` numbered step, `P` pen,
 `H` highlight, `C` crop. `Ctrl+V` pastes an image as a layer, `[` and `]` change layer order,

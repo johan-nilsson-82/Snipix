@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import {
   addObject,
   createDoc,
@@ -45,7 +45,6 @@ export function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [lockAspect, setLockAspect] = useState(true);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [pending, setPending] = useState<ImageSource[]>([]);
   const [closing, setClosing] = useState<Tab | null>(null);
   const [quitting, setQuitting] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -57,8 +56,6 @@ export function App() {
   const tab = workspace.tabs.find((t) => t.id === workspace.activeId);
   const doc = tab?.doc;
   const selected = doc?.objects.find((o) => o.id === selectedId);
-  const hasTab = useRef(false);
-  hasTab.current = tab !== undefined;
 
   const attempt = useCallback(async (run: () => Promise<unknown>) => {
     try {
@@ -74,14 +71,15 @@ export function App() {
     return () => clearTimeout(timer);
   }, [notice]);
 
-  const openImage = useCallback((image: ImageSource, name?: string) => {
+  const openImage = useCallback((image: ImageSource, path?: string) => {
     const imageId = newId();
     images.set(imageId, image);
     counter.current += 1;
     dispatch({
       type: "open",
       id: newId(),
-      name: name ?? `Capture ${counter.current}`,
+      name: `Untitled ${counter.current}`,
+      path,
       doc: createDoc(imageId, image.width, image.height),
     });
     setSelectedId(null);
@@ -110,9 +108,8 @@ export function App() {
   const receiveCapture = useCallback(async () => {
     const pixels = await api.takeCapture();
     if (!pixels) return;
-    const image = fromPixels(pixels);
-    if (hasTab.current) setPending((p) => [...p, image]);
-    else openImage(image);
+    openImage(fromPixels(pixels), pixels.path);
+    if (pixels.path) setNotice({ text: `Saved to ${pixels.path}` });
   }, [openImage]);
 
   useEffect(() => {
@@ -138,7 +135,7 @@ export function App() {
 
   const capture = (mode: CaptureMode) => attempt(() => api.startCapture(mode));
 
-  const output = (kind: "copy" | "save") =>
+  const output = (kind: "copy" | "save" | "saveAs") =>
     attempt(async () => {
       if (!tab) return;
       const { id, doc } = tab;
@@ -149,9 +146,17 @@ export function App() {
         setNotice({ text: "Copied to the clipboard." });
         return;
       }
-      const path = await api.saveImage(pixels);
+      const path =
+        kind === "saveAs"
+          ? await api.saveImageAs(pixels)
+          : await api.saveImage({
+              width: pixels.width,
+              height: pixels.height,
+              data: pixels.data,
+              path: tab.path ?? undefined,
+            });
       if (!path) return;
-      dispatch({ type: "saved", id, doc });
+      dispatch({ type: "saved", id, doc, path });
       setNotice({ text: `Saved to ${path}` });
     });
 
@@ -194,7 +199,7 @@ export function App() {
       else if (key === "z") run(() => dispatch({ type: e.shiftKey ? "redo" : "undo" }));
       else if (key === "y") run(() => dispatch({ type: "redo" }));
       else if (key === "c") run(() => output("copy"));
-      else if (key === "s") run(() => output("save"));
+      else if (key === "s") run(() => output(e.shiftKey ? "saveAs" : "save"));
       else if (key === "w") run(() => (isUnsaved(tab) ? setClosing(tab) : closeTab(tab)));
       return;
     }
@@ -292,7 +297,11 @@ export function App() {
             <button type="button" title="Copy image (Ctrl+C)" onClick={() => output("copy")}>
               Copy
             </button>
-            <button type="button" title="Save as PNG (Ctrl+S)" onClick={() => output("save")}>
+            <button
+              type="button"
+              title="Save (Ctrl+S). Save as: Ctrl+Shift+S"
+              onClick={() => output("save")}
+            >
               Save
             </button>
           </>
@@ -432,14 +441,6 @@ export function App() {
         </div>
       )}
 
-      {pending[0] && (
-        <CaptureDialog
-          image={pending[0]}
-          onInsert={insertImage}
-          onOpen={openImage}
-          onDone={() => setPending((p) => p.slice(1))}
-        />
-      )}
       {closing && (
         <Dialog title={`Close ${closing.name}?`} onClose={() => setClosing(null)}>
           <p>It has changes that were not saved or copied.</p>
@@ -517,45 +518,5 @@ function InsertMenu(props: {
         {props.canInsert && props.others.map((t) => item(t.name, () => props.onTab(t), t.id))}
       </div>
     </details>
-  );
-}
-
-/** A capture taken while an image is open never replaces it. */
-function CaptureDialog(props: {
-  image: ImageSource;
-  onInsert: (image: ImageSource) => void;
-  onOpen: (image: ImageSource) => void;
-  onDone: () => void;
-}) {
-  const { image, onInsert, onOpen, onDone } = props;
-  const preview = useMemo(() => {
-    const scale = Math.min(1, 640 / image.width, 480 / image.height);
-    const [canvas, ctx] = createCanvas(
-      Math.max(1, Math.round(image.width * scale)),
-      Math.max(1, Math.round(image.height * scale)),
-    );
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL();
-  }, [image]);
-  const choose = (action: (image: ImageSource) => void) => () => {
-    action(image);
-    onDone();
-  };
-  return (
-    <Dialog title="New capture" onClose={onDone}>
-      <img src={preview} alt="New capture" className="preview" />
-      <div className="buttons">
-        <button type="button" onClick={onDone}>
-          Discard
-        </button>
-        <button type="button" onClick={choose(onOpen)}>
-          Open as new image
-        </button>
-        <button type="button" className="primary" onClick={choose(onInsert)}>
-          Insert into current image
-        </button>
-      </div>
-    </Dialog>
   );
 }

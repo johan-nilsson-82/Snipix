@@ -12,7 +12,7 @@ import {
   toPixel,
 } from "../core/selection";
 import type { Point, Rect } from "../core/types";
-import { type CaptureAction, errorMessage, on, overlayApi } from "../platform/api";
+import { api, type CaptureAction, errorMessage, on, overlayApi } from "../platform/api";
 import { paint } from "../platform/images";
 
 type Drag =
@@ -20,6 +20,8 @@ type Drag =
 
 const LOUPE = 176;
 const ZOOMS = [4, 6, 8, 12, 16, 24];
+/** Smaller drags, in pixels, are taken as an accidental click. */
+const MIN_DRAG = 4;
 const ZOOM_KEY = "loupe-zoom";
 const ARROWS: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
@@ -36,18 +38,25 @@ export function Overlay({ label }: { label: string }) {
   const frameRef = useRef<HTMLCanvasElement>(null);
   const [frame, setFrame] = useState<Size | null>(null);
   const [cursor, setCursor] = useState<Point>({ x: 0, y: 0 });
-  const [rect, setRect] = useState<Rect | null>(null);
+  const [rect, showRect] = useState<Rect | null>(null);
+  // Also kept in a ref: on release the last move may not be rendered yet.
+  const latestRect = useRef<Rect | null>(null);
+  const setRect = useCallback((next: Rect | null) => {
+    latestRect.current = next;
+    showRect(next);
+  }, []);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [active, setActive] = useState(false);
   const [error, setError] = useState("");
+  const [adjust, setAdjust] = useState(false);
   const [zoom, setZoom] = useState(() => Number(localStorage.getItem(ZOOM_KEY)) || 8);
 
   useEffect(() => {
     let live = true;
-    overlayApi
-      .frame()
-      .then((pixels) => {
+    Promise.all([overlayApi.frame(), api.settings()])
+      .then(([pixels, settings]) => {
         if (!live || !frameRef.current) return;
+        setAdjust(settings.adjustSelection);
         paint(frameRef.current, pixels);
         setFrame({ width: pixels.width, height: pixels.height });
         setCursor({ x: pixels.width >> 1, y: pixels.height >> 1 });
@@ -67,7 +76,7 @@ export function Overlay({ label }: { label: string }) {
         setDrag(null);
         setActive(false);
       }),
-    [label],
+    [label, setRect],
   );
 
   const activate = () => {
@@ -113,8 +122,8 @@ export function Overlay({ label }: { label: string }) {
       } else if (e.key === "Escape") {
         void overlayApi.cancel();
       } else if (e.key === "Enter") {
-        if (drag) setDrag(null);
-        else finish(rect, "edit");
+        if (drag && adjust) setDrag(null);
+        else finish(rect, "save");
       } else if (e.key === " " && !drag) {
         setDrag({ kind: "span", anchor: cursor, pointer: false });
         setRect(spanRect(cursor, cursor));
@@ -122,7 +131,9 @@ export function Overlay({ label }: { label: string }) {
         changeZoom(e.key === "+" ? 1 : -1);
       } else if (ctrl && e.key.toLowerCase() === "a") {
         setDrag(null);
-        setRect({ x: 0, y: 0, ...frame });
+        const all = { x: 0, y: 0, ...frame };
+        setRect(all);
+        if (!adjust) finish(all, "save");
       } else if (ctrl && e.key.toLowerCase() === "c") {
         finish(rect, "copy");
       } else if (ctrl && e.key.toLowerCase() === "s") {
@@ -134,7 +145,7 @@ export function Overlay({ label }: { label: string }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [frame, cursor, rect, drag, finish, changeZoom]);
+  }, [frame, cursor, rect, drag, adjust, setRect, finish, changeZoom]);
 
   const viewport = { width: window.innerWidth, height: window.innerHeight };
   const pixelAt = (e: PointerEvent) =>
@@ -180,9 +191,12 @@ export function Overlay({ label }: { label: string }) {
 
   const onPointerUp = () => {
     if (drag?.kind === "span" && !drag.pointer) return;
-    // A click without a drag is not a selection.
-    if (rect && rect.width === 1 && rect.height === 1) setRect(null);
+    if (!drag) return;
+    const area = latestRect.current;
+    const isClick = !area || (area.width < MIN_DRAG && area.height < MIN_DRAG);
+    setRect(isClick ? null : area);
     setDrag(null);
+    if (!isClick && !adjust) finish(area, "save");
   };
 
   const css = frame ? viewport.width / frame.width : 1;
@@ -213,7 +227,7 @@ export function Overlay({ label }: { label: string }) {
         <div
           className="selection"
           data-move=""
-          onDoubleClick={() => finish(rect, "edit")}
+          onDoubleClick={() => finish(rect, "save")}
           style={{ left: box.x, top: box.y, width: box.width, height: box.height }}
         >
           {!drag &&
@@ -247,7 +261,7 @@ export function Overlay({ label }: { label: string }) {
           position={placeBeside(pointer, loupeSize, viewport)}
         />
       )}
-      {box && rect && !drag && (
+      {adjust && box && rect && !drag && (
         <OverlayActions box={box} viewport={viewport} rect={rect} onAction={finish} />
       )}
       {active && !rect && (
@@ -268,7 +282,7 @@ function OverlayActions(props: {
   onAction: (rect: Rect, action: CaptureAction) => void;
 }) {
   const { box, viewport, rect, onAction } = props;
-  const width = 330;
+  const width = 270;
   const below = box.y + box.height + 10;
   const top = below + 44 <= viewport.height ? below : Math.max(8, box.y + box.height - 54);
   const left = clamp(box.x + box.width - width, 8, viewport.width - width - 8);
@@ -282,14 +296,11 @@ function OverlayActions(props: {
       <span className="numbers">
         {rect.width} × {rect.height}
       </span>
-      <button type="button" className="primary" onClick={() => onAction(rect, "edit")}>
-        Edit
+      <button type="button" className="primary" onClick={() => onAction(rect, "save")}>
+        Save
       </button>
       <button type="button" onClick={() => onAction(rect, "copy")}>
         Copy
-      </button>
-      <button type="button" onClick={() => onAction(rect, "save")}>
-        Save
       </button>
       <button type="button" onClick={() => void overlayApi.cancel()}>
         Cancel

@@ -18,11 +18,14 @@ export interface Settings {
   delaySeconds: number;
   includeCursor: boolean;
   onboarded: boolean;
+  /** Null means the default folder, Pictures/Snipix. */
   saveDir: string | null;
+  /** Fine-tune the selection instead of saving on mouse release. */
+  adjustSelection: boolean;
 }
 
 export type CaptureMode = "region" | "display";
-export type CaptureAction = "edit" | "copy" | "save";
+export type CaptureAction = "save" | "copy";
 
 export function errorMessage(error: unknown): string {
   if (typeof error === "object" && error && "message" in error) return String(error.message);
@@ -41,7 +44,11 @@ export const api = {
   },
   copyImage: (pixels: Pixels) => invoke("copy_image", pack(pixels)),
   pasteImage: async () => unpack(await invoke<ArrayBuffer>("paste_image")),
-  saveImage: (pixels: Pixels) => invoke<string | null>("save_image", pack(pixels)),
+  /** Without a path the image gets the next free number. Returns its path. */
+  saveImage: (pixels: Pixels) => invoke<string>("save_image", pack(pixels)),
+  saveImageAs: (pixels: Pixels) => invoke<string | null>("save_image_as", pack(pixels)),
+  saveFolder: () => invoke<string>("get_save_folder"),
+  chooseFolder: () => invoke<string | null>("choose_folder"),
   setUnsaved: (unsaved: boolean) => invoke("set_unsaved", { unsaved }),
   quit: () => invoke("quit"),
 };

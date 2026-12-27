@@ -12,7 +12,10 @@ pub struct Settings {
     pub delay_seconds: u64,
     pub include_cursor: bool,
     pub onboarded: bool,
+    /// Folder for automatic saves; `None` means Pictures/Snipix.
     pub save_dir: Option<PathBuf>,
+    /// Keep the selection open for fine adjustment instead of saving on release.
+    pub adjust_selection: bool,
 }
 
 impl Default for Settings {
@@ -23,6 +26,7 @@ impl Default for Settings {
             include_cursor: false,
             onboarded: false,
             save_dir: None,
+            adjust_selection: false,
         }
     }
 }

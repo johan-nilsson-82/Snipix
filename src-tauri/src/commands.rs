@@ -1,6 +1,5 @@
 use std::{path::PathBuf, time::Duration};
 
-use image::RgbaImage;
 use tauri::{
     ipc::{InvokeBody, Request, Response},
     AppHandle, Manager, State, WebviewWindow,
@@ -98,22 +97,26 @@ pub async fn cancel_capture(app: AppHandle) {
 /// The finished capture, or an empty body if it was already fetched.
 #[tauri::command]
 pub async fn take_capture(state: State<'_, AppState>) -> AppResult<Response> {
-    let image = state.sessions.latest.lock().unwrap().take();
+    let latest = state.sessions.latest.lock().unwrap().take();
     Ok(Response::new(
-        image.map(|i| output::pack(&i)).unwrap_or_default(),
+        latest
+            .map(|(image, path)| output::pack_with_path(&image, path.as_deref()))
+            .unwrap_or_default(),
     ))
 }
 
-fn request_image(request: &Request) -> AppResult<RgbaImage> {
+fn request_bytes<'a>(request: &'a Request) -> AppResult<&'a [u8]> {
     match request.body() {
-        InvokeBody::Raw(bytes) => output::unpack(bytes),
+        InvokeBody::Raw(bytes) => Ok(bytes),
         InvokeBody::Json(_) => Err(AppError::Invalid("Expected raw image data.".into())),
     }
 }
 
 #[tauri::command]
 pub async fn copy_image(request: Request<'_>, state: State<'_, AppState>) -> AppResult<()> {
-    state.clipboard.write(&request_image(&request)?)
+    state
+        .clipboard
+        .write(&output::unpack(request_bytes(&request)?)?)
 }
 
 #[tauri::command]
@@ -124,37 +127,70 @@ pub async fn paste_image(state: State<'_, AppState>) -> AppResult<Response> {
         .map(|image| Response::new(output::pack(&image)))
 }
 
-/// Returns the chosen path, or `None` if the user cancelled.
-#[tauri::command]
-pub async fn save_image(app: AppHandle, request: Request<'_>) -> AppResult<Option<PathBuf>> {
-    save_with_dialog(&app, &request_image(&request)?)
-}
-
-/// Blocks while the dialog is open; must not run on the main thread.
-pub fn save_with_dialog(app: &AppHandle, image: &RgbaImage) -> AppResult<Option<PathBuf>> {
-    let state = app.state::<AppState>();
-    let remembered = state
+/// Where captures are saved without asking.
+pub fn save_folder(app: &AppHandle) -> AppResult<PathBuf> {
+    if let Some(dir) = app
+        .state::<AppState>()
         .settings
         .lock()
         .unwrap()
         .save_dir
         .clone()
-        .filter(|d| d.is_dir());
-    let folder = remembered.or_else(|| app.path().picture_dir().ok());
+    {
+        return Ok(dir);
+    }
+    app.path()
+        .picture_dir()
+        .map(|dir| dir.join("Snipix"))
+        .map_err(|e| AppError::File(format!("No Pictures folder: {e}. Choose one in Settings.")))
+}
+
+#[tauri::command]
+pub fn get_save_folder(app: AppHandle) -> AppResult<PathBuf> {
+    save_folder(&app)
+}
+
+#[tauri::command]
+pub async fn choose_folder(app: AppHandle, window: WebviewWindow) -> AppResult<Option<PathBuf>> {
+    app.dialog()
+        .file()
+        .set_title("Folder for screenshots")
+        .set_parent(&window)
+        .blocking_pick_folder()
+        .map(|choice| {
+            choice
+                .into_path()
+                .map_err(|e| AppError::File(e.to_string()))
+        })
+        .transpose()
+}
+
+/// Update the image's own file, or give it the next number if it has none.
+#[tauri::command]
+pub async fn save_image(app: AppHandle, request: Request<'_>) -> AppResult<PathBuf> {
+    let (image, path) = output::unpack_with_path(request_bytes(&request)?)?;
+    match path {
+        Some(path) => output::write_png(&image, &path).map(|()| path),
+        None => output::save_numbered(&image, &save_folder(&app)?),
+    }
+}
+
+/// Returns the chosen path, or `None` if the user cancelled.
+#[tauri::command]
+pub async fn save_image_as(
+    app: AppHandle,
+    window: WebviewWindow,
+    request: Request<'_>,
+) -> AppResult<Option<PathBuf>> {
+    let image = output::unpack(request_bytes(&request)?)?;
     let mut dialog = app
         .dialog()
         .file()
         .set_title("Save screenshot")
-        .add_filter("PNG image", &["png"])
-        .set_file_name(output::unused_name(folder.as_deref()));
-    if let Some(dir) = folder {
+        .set_parent(&window)
+        .add_filter("PNG image", &["png"]);
+    if let Some(dir) = save_folder(&app).ok().filter(|d| d.is_dir()) {
         dialog = dialog.set_directory(dir);
-    }
-    if let Some(main) = app
-        .get_webview_window(crate::MAIN)
-        .filter(|w| w.is_visible().unwrap_or(false))
-    {
-        dialog = dialog.set_parent(&main);
     }
     let Some(choice) = dialog.blocking_save_file() else {
         return Ok(None);
@@ -162,12 +198,7 @@ pub fn save_with_dialog(app: &AppHandle, image: &RgbaImage) -> AppResult<Option<
     let path = choice
         .into_path()
         .map_err(|e| AppError::File(e.to_string()))?;
-    output::write_png(image, &path)?;
-
-    let mut settings = state.settings.lock().unwrap();
-    settings.save_dir = path.parent().map(Into::into);
-    // The image is saved; failing to remember its folder is not worth an error.
-    let _ = settings::store(app, &settings);
+    output::write_png(&image, &path)?;
     Ok(Some(path))
 }
 

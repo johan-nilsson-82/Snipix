@@ -77,6 +77,9 @@ pub fn run() {
             commands::copy_image,
             commands::paste_image,
             commands::save_image,
+            commands::save_image_as,
+            commands::get_save_folder,
+            commands::choose_folder,
             commands::set_unsaved,
             commands::quit,
         ])

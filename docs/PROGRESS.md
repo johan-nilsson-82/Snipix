@@ -26,8 +26,10 @@ through the WebView2 debugging port.
 - Mouse pointer capture.
 - Editor: arrow and endpoint editing, box, steps 1-2-3, highlight, pen, text, inserting, moving
   and resizing an image, paste as layer, undo, copy.
-- Capture while editing offers insert, open as new, or discard.
-- Save through the Windows dialog, close to tray, and a second launch reopening the first window.
+- Quick capture: releasing the mouse saves `image1.png`, `image2.png`… at the exact size, also for
+  very fast drags, and opens each in a new tab without a dialog. A plain click saves nothing.
+- `Ctrl+A` and full display capture save the same way. Saving an edited capture updates its file.
+- The optional adjust step before saving. Close to tray, and a second launch reopening the first window.
 
 Automated tests cover numbering, geometry, undo, selection at five scale factors, exact export
 pixels and layer order.
@@ -37,6 +39,7 @@ pixels and layer order.
 - macOS and Linux: never compiled or run.
 - Displays left of or above the primary one (only unit tested), and changing displays mid-capture.
 - Tray menu clicks, the quit warning, capture delay, and the crop tool in the running app.
+- Choosing the folder and Save as through their Windows dialogs, and recording Print Screen as shortcut.
 - Pasting into common apps such as Word, Slack or a browser.
 
 ## Known limitations

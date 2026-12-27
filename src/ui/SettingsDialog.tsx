@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, type Capabilities, errorMessage, type Settings } from "../platform/api";
 import { Dialog } from "./Dialog";
 import { acceleratorFrom, displayShortcut } from "./shortcut";
@@ -12,7 +12,23 @@ export function SettingsDialog(props: {
   const { capabilities } = props;
   const [draft, setDraft] = useState(props.settings);
   const [error, setError] = useState("");
+  const [folder, setFolder] = useState("");
+  useEffect(() => {
+    api.saveFolder().then(setFolder, (e) => setError(errorMessage(e)));
+  }, []);
   const set = (change: Partial<Settings>) => setDraft((d) => ({ ...d, ...change }));
+
+  const chooseFolder = async () => {
+    try {
+      const saveDir = await api.chooseFolder();
+      if (saveDir) {
+        set({ saveDir });
+        setFolder(saveDir);
+      }
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
 
   const save = async () => {
     try {
@@ -38,6 +54,12 @@ export function SettingsDialog(props: {
             const shortcut = acceleratorFrom(e.nativeEvent);
             if (shortcut) set({ shortcut });
           }}
+          onKeyUp={(e) => {
+            // Windows reports Print Screen only when the key is released.
+            if (e.key !== "PrintScreen") return;
+            const shortcut = acceleratorFrom(e.nativeEvent);
+            if (shortcut) set({ shortcut });
+          }}
         />
       </label>
       <p className="hint">
@@ -45,6 +67,21 @@ export function SettingsDialog(props: {
           ? "Click the field and press the keys. Backspace turns the shortcut off."
           : "Global shortcuts are not available in this desktop session."}
       </p>
+      <div className="row">
+        <span>Save screenshots in</span>
+        <button type="button" onClick={chooseFolder}>
+          Choose folder…
+        </button>
+      </div>
+      <p className="hint path">{folder}</p>
+      <label className="row">
+        <span>Adjust the selection before saving</span>
+        <input
+          type="checkbox"
+          checked={draft.adjustSelection}
+          onChange={(e) => set({ adjustSelection: e.target.checked })}
+        />
+      </label>
       <label className="row">
         <span>Delay when started from the window</span>
         <select
