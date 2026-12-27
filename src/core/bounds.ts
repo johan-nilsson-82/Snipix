@@ -1,0 +1,117 @@
+import { distance } from "./geometry";
+import type { Annotation, ArrowHead, ArrowObject, Point, Rect, TextObject } from "./types";
+
+const FONT_FAMILY = '"Segoe UI", system-ui, -apple-system, Ubuntu, "Noto Sans", sans-serif';
+export const LINE_HEIGHT = 1.25;
+export const textFont = (size: number) => `600 ${size}px ${FONT_FAMILY}`;
+
+type Measure = Pick<CanvasRenderingContext2D, "font" | "measureText">;
+let measure: Measure | null = null;
+/** Text can only be measured by a canvas, which the platform has to provide. */
+export const setTextMeasure = (context: Measure) => {
+  measure = context;
+};
+
+export function textBox(object: TextObject): Rect {
+  const lines = object.text.split("\n");
+  if (measure) measure.font = textFont(object.size);
+  const width = Math.max(
+    ...lines.map((line) => measure?.measureText(line).width ?? line.length * object.size * 0.6),
+  );
+  return { ...object.at, width, height: lines.length * object.size * LINE_HEIGHT };
+}
+
+export function arrowHeadLength({ a, b, size, start, end, headSize }: ArrowObject): number {
+  const heads = Number(start !== "none") + Number(end !== "none");
+  const wanted = (Math.max(size * 3.6, 12) * headSize) / 100;
+  return Math.min(wanted, distance(a, b) / Math.max(1, heads));
+}
+
+/** Half the width of a head compared to its length. */
+export const HEAD_WIDTH = 0.48;
+
+/** Corners of a filled head that points along +x and ends at 0. */
+export function headPolygon(head: ArrowHead, length: number, size: number): Point[] {
+  const half = length * HEAD_WIDTH;
+  const mirrored = (...points: [number, number][]) =>
+    [...points, ...points.toReversed().map(([x, y]) => [x, -y])].map(([x = 0, y = 0]) => ({
+      x,
+      y,
+    }));
+  switch (head) {
+    case "triangle":
+      return mirrored([0, 0], [-length, -half]);
+    case "barbed":
+      return mirrored([0, 0], [-length, -half], [-length * 0.7, 0]);
+    case "diamond":
+      return mirrored([0, 0], [-length / 2, -half], [-length, 0]);
+    case "square":
+      return mirrored([0, -half], [-half * 2, -half]);
+    case "bar":
+      return mirrored([0, -half], [-size, -half]);
+    default:
+      return [];
+  }
+}
+
+/** Smallest rectangle around discs of radius `r`. */
+function around(discs: (Point & { r: number })[]): Rect {
+  let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const { x, y, r } of discs) {
+    left = Math.min(left, x - r);
+    top = Math.min(top, y - r);
+    right = Math.max(right, x + r);
+    bottom = Math.max(bottom, y + r);
+  }
+  return { x: left, y: top, width: right - left, height: bottom - top };
+}
+
+function arrowBounds(arrow: ArrowObject): Rect {
+  const { a, b, size } = arrow;
+  const length = arrowHeadLength(arrow);
+  const half = length * HEAD_WIDTH;
+  const headAt = (head: ArrowHead, tip: Point, from: Point) => {
+    const angle = Math.atan2(tip.y - from.y, tip.x - from.x);
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    const place = (x: number, y: number, r: number) => ({
+      x: tip.x + x * cos - y * sin,
+      y: tip.y + x * sin + y * cos,
+      r,
+    });
+    if (head === "none") return [place(0, 0, size / 2)];
+    if (head === "circle") return [place(-half, 0, half)];
+    if (head === "open") {
+      const back = openHeadTip(length, size) - length;
+      return [place(0, 0, 0), place(back, -half, size / 2), place(back, half, size / 2)];
+    }
+    return headPolygon(head, length, size).map((p) => place(p.x, p.y, 0));
+  };
+  return around([...headAt(arrow.start, a, b), ...headAt(arrow.end, b, a)]);
+}
+
+/** Where the stroke of an open head bends, so that its mitered point ends at 0. */
+export const openHeadTip = (length: number, size: number) =>
+  -Math.min(size / 2 / Math.sin(Math.atan2(HEAD_WIDTH, 1)), length / 2);
+
+/** Everything an annotation paints, including line width and arrow heads. */
+export function paintedBounds(object: Annotation): Rect {
+  switch (object.type) {
+    case "arrow":
+      return arrowBounds(object);
+    case "line":
+      return around([object.a, object.b].map((p) => ({ ...p, r: object.size / 2 })));
+    case "pen":
+      return around(object.points.map((p) => ({ ...p, r: object.size / 2 })));
+    case "step":
+      return around([{ ...object.at, r: object.size }]);
+    case "text":
+      return textBox(object);
+    case "rect": {
+      const { x, y, width, height } = object.box;
+      const { size } = object;
+      return { x: x - size / 2, y: y - size / 2, width: width + size, height: height + size };
+    }
+    default:
+      return object.box;
+  }
+}

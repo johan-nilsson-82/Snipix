@@ -1,3 +1,4 @@
+import { paintedBounds } from "./bounds";
 import { clamp, translate, unionRect } from "./geometry";
 import type { Annotation, Doc, ImageObject, Point, Rect, StepObject } from "./types";
 
@@ -13,32 +14,31 @@ export function createDoc(imageId: string, width: number, height: number): Doc {
   return { imageId, width, height, crop: null, objects: [], sequenceStarts: [1] };
 }
 
-/** The base image plus every inserted image that sticks out of it. */
+/** The base image plus everything that sticks out of it. */
 export function contentRect(doc: Doc): Rect {
-  let area: Rect = { x: 0, y: 0, width: doc.width, height: doc.height };
-  for (const o of doc.objects) if (o.type === "image") area = unionRect(area, o.box);
-  return area;
+  const base: Rect = { x: 0, y: 0, width: doc.width, height: doc.height };
+  return doc.objects.reduce((area, o) => unionRect(area, paintedBounds(o)), base);
 }
 
 /** The visible, exported area. Parts without any image are transparent. */
 export const viewRect = (doc: Doc): Rect => doc.crop ?? contentRect(doc);
 
-/**
- * Call after placing or changing an object. Images are aligned to whole pixels,
- * which keeps them sharp, and an existing crop grows to show all of them.
- */
-export function settleObject(doc: Doc, id: string): Doc {
-  const object = findObject(doc, id);
-  if (object?.type !== "image") return doc;
+/** Images are aligned to whole pixels, which keeps them sharp. */
+function aligned(object: Annotation): Annotation {
+  if (object.type !== "image") return object;
+  const { x, y, width, height } = object.box;
   const box = {
-    x: Math.round(object.box.x),
-    y: Math.round(object.box.y),
-    width: Math.max(1, Math.round(object.box.width)),
-    height: Math.max(1, Math.round(object.box.height)),
+    x: Math.round(x),
+    y: Math.round(y),
+    width: Math.max(1, Math.round(width)),
+    height: Math.max(1, Math.round(height)),
   };
-  const crop = doc.crop && unionRect(doc.crop, box);
-  return updateObject({ ...doc, crop }, id, () => ({ ...object, box }));
+  return { ...object, box };
 }
+
+/** An existing crop grows to show an object that was just placed. */
+const cropAround = (doc: Doc, object: Annotation) =>
+  doc.crop && unionRect(doc.crop, paintedBounds(object));
 
 export const findObject = (doc: Doc, id: string | null) => doc.objects.find((o) => o.id === id);
 
@@ -61,7 +61,8 @@ export function sequenceStart(doc: Doc, sequence: number): number {
 }
 
 export function addObject(doc: Doc, object: Annotation): Doc {
-  return { ...doc, objects: [...doc.objects, object] };
+  const placed = aligned(object);
+  return { ...doc, crop: cropAround(doc, placed), objects: [...doc.objects, placed] };
 }
 
 /** The new step continues after the highest number of the current sequence. */
@@ -75,19 +76,27 @@ export function addStep(
   return addObject(doc, { ...step, type: "step", sequence, n });
 }
 
+/** Only a change of place or size can enlarge the crop, not a new color. */
 export function updateObject(
   doc: Doc,
   id: string,
   change: (object: Annotation) => Annotation,
 ): Doc {
-  return { ...doc, objects: doc.objects.map((o) => (o.id === id ? change(o) : o)) };
+  const before = findObject(doc, id);
+  if (!before) return doc;
+  const after = aligned(change(before));
+  const [from, to] = [paintedBounds(before), paintedBounds(after)];
+  const same =
+    from.x === to.x && from.y === to.y && from.width === to.width && from.height === to.height;
+  return {
+    ...doc,
+    crop: same ? doc.crop : cropAround(doc, after),
+    objects: doc.objects.map((o) => (o === before ? after : o)),
+  };
 }
 
 export const moveObject = (doc: Doc, id: string, dx: number, dy: number) =>
-  settleObject(
-    updateObject(doc, id, (o) => translate(o, dx, dy)),
-    id,
-  );
+  updateObject(doc, id, (o) => translate(o, dx, dy));
 
 /** Deleting a step closes the gap it leaves; other gaps were made on purpose. */
 export function removeObject(doc: Doc, id: string): Doc {

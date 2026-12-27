@@ -10,9 +10,9 @@ import {
   reorder,
   setSequenceStart,
   setStepNumber,
-  settleObject,
   startSequence,
   swapEnds,
+  updateObject,
   viewRect,
 } from "../src/core/doc";
 import { cropRect, resizeBox, resizeMarker, snapAngle } from "../src/core/geometry";
@@ -172,16 +172,28 @@ describe("pictures that stick out", () => {
     expect(viewRect(moveObject(doc, layer.id, -150.3, 60))).toEqual(contentRect(base));
     expect(viewRect(moveObject(doc, layer.id, -600, 0)).x).toBe(-300);
   });
-  test("arrows do not enlarge the picture", () => {
-    expect(viewRect(moveObject(three, "a", -500, 0))).toEqual(contentRect(base));
+  test("drawings enlarge the picture too, but not when they only touch the edge", () => {
+    const line = (x: number) =>
+      addObject(base, {
+        id: "l",
+        type: "line",
+        a: { x: 50, y: 50 },
+        b: { x, y: 50 },
+        color: "#ff0000",
+        size: 10,
+      });
+    expect(viewRect(line(395))).toEqual(contentRect(base));
+    expect(viewRect(line(500))).toEqual({ x: 0, y: 0, width: 505, height: 300 });
+    expect(viewRect(moveObject(line(395), "l", -100, 0)).x).toBe(-55);
   });
-  test("a crop stays until an image is placed outside it", () => {
+  test("a crop stays until an object is placed or moved outside it", () => {
     const cropped = { ...doc, crop: { x: 10, y: 10, width: 100, height: 100 } };
     expect(viewRect(cropped).width).toBe(100);
-    expect(viewRect(settleObject(cropped, layer.id))).toEqual({
+    expect(viewRect(updateObject(cropped, layer.id, (o) => ({ ...o }))).width).toBe(100);
+    expect(viewRect(moveObject(cropped, layer.id, 1, 0))).toEqual({
       x: 10,
       y: -50,
-      width: 490,
+      width: 491,
       height: 160,
     });
   });

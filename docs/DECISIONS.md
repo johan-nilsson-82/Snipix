@@ -12,9 +12,9 @@
 5. **Steps number themselves but can be overridden.** A new step continues after the highest number.
    Any step can be given any number without affecting the others. Deleting a step closes the gap it
    leaves, and layer order has no effect. "New sequence" restarts at 1.
-6. **The picture grows with inserted images.** The exported area is the base image plus all image
-   layers; uncovered parts are transparent. Other annotations do not enlarge it, and an explicit crop wins
-   until an image is placed, moved or resized.
+6. **The picture grows with its content.** The exported area is the base image plus everything
+   inserted or drawn, including line width; uncovered parts are transparent. An explicit crop wins
+   until an object is placed, moved or resized outside it.
 7. **Saved on release.** Letting go of the mouse saves the capture as the next `imageN.png` and
    opens it in a new tab, with no dialog. Numbers count on from the highest one in the folder and
    files are never overwritten by a capture. If saving fails the capture still opens, unsaved.

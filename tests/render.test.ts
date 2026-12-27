@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { createCanvas } from "@napi-rs/canvas";
+import { paintedBounds, setTextMeasure } from "../src/core/bounds";
 import { addObject, addStep, createDoc, reorder, viewRect } from "../src/core/doc";
-import { type Context, type ImageSource, renderDoc } from "../src/core/render";
+import { type Context, drawObject, type ImageSource, renderDoc } from "../src/core/render";
 import { type Annotation, ARROW_HEADS, type ArrowHead, type Doc } from "../src/core/types";
 
 /** Every pixel has a unique color, so any offset or resampling is visible. */
@@ -39,6 +40,8 @@ function render(doc: Doc) {
   renderDoc(ctx as unknown as Context, doc, images);
   return (x: number, y: number) => [...ctx.getImageData(x, y, 1, 1).data];
 }
+
+setTextMeasure(createCanvas(1, 1).getContext("2d") as unknown as Context);
 
 const base = createDoc("base", 200, 100);
 const image = (id: string, imageId: string, x: number, y: number, w: number, h: number) =>
@@ -176,4 +179,52 @@ test("the number size changes the digits but not the marker", () => {
 test("a document survives JSON", () => {
   const doc = addObject(base, image("i", "inset", 1, 2, 3, 4));
   expect(JSON.parse(JSON.stringify(doc))).toEqual(doc);
+});
+
+test("the bounds match what is really painted", () => {
+  const style = { id: "o", color: "#ff0000", size: 14 };
+  const a = { x: 150, y: 160 };
+  const box = { ...a, width: 90, height: 60 };
+  const objects: Annotation[] = [
+    { ...style, type: "line", a, b: { x: 260, y: 230 } },
+    { ...style, type: "pen", points: [a, { x: 200, y: 90 }, { x: 250, y: 260 }] },
+    { ...style, type: "rect", box },
+    { ...style, type: "highlight", box },
+    { ...style, type: "step", at: a, digits: 100, shape: "square", sequence: 0, n: 1 },
+  ];
+  for (const head of ARROW_HEADS) {
+    for (const b of [
+      { x: 300, y: 160 },
+      { x: 90, y: 290 },
+      { x: 240, y: 70 },
+    ]) {
+      objects.push({ ...style, type: "arrow", a, b, start: "none", end: head, headSize: 150 });
+      objects.push({ ...style, type: "arrow", a, b, start: head, end: head, headSize: 60 });
+    }
+  }
+  for (const object of objects) {
+    const ctx = createCanvas(400, 400).getContext("2d");
+    drawObject(ctx as unknown as Context, object, images);
+    const { data } = ctx.getImageData(0, 0, 400, 400);
+    let [left, top, right, bottom] = [400, 400, 0, 0];
+    for (let i = 0; i < 400 * 400; i++) {
+      if ((data[i * 4 + 3] ?? 0) < 40) continue;
+      const [x, y] = [i % 400, Math.floor(i / 400)];
+      left = Math.min(left, x);
+      right = Math.max(right, x + 1);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y + 1);
+    }
+    const bounds = paintedBounds(object);
+    const errors = [
+      bounds.x - left,
+      bounds.y - top,
+      right - bounds.x - bounds.width,
+      bottom - bounds.y - bounds.height,
+    ];
+    // Positive: something is cut off. Very negative: an unneeded margin.
+    const worst = { ...object, errors };
+    expect(Math.max(...errors), JSON.stringify(worst)).toBeLessThanOrEqual(1);
+    expect(Math.min(...errors), JSON.stringify(worst)).toBeGreaterThanOrEqual(-2);
+  }
 });

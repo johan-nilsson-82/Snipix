@@ -33,7 +33,7 @@ through the WebView2 debugging port.
 
 - Changing a step number and its digit size, continuing from a changed number, and double-click editing.
 - Resizing a number by its corners, right-click menu, and dragging a thumbnail onto the picture.
-- An inserted image that sticks out enlarges the picture; the saved PNG is transparent there.
+- Inserted images and drawings that stick out enlarge the picture; the saved PNG is transparent there.
 - Arrow heads chosen separately for each end, head size and swapping ends.
 - Thumbnail strip: lists saved captures newest first, opens or switches to them without duplicates,
   updates after saving, and drops files deleted elsewhere.

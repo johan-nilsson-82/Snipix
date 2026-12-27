@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { Circle, Group, Rect as KonvaRect, Layer, Shape, Stage } from "react-konva";
+import { LINE_HEIGHT, textBox, textFont } from "../core/bounds";
 import {
   addObject,
   addStep,
@@ -16,7 +17,6 @@ import {
   moveObject,
   newId,
   removeObject,
-  settleObject,
   updateObject,
   viewRect,
 } from "../core/doc";
@@ -31,7 +31,7 @@ import {
   resizeMarker,
   snapAngle,
 } from "../core/geometry";
-import { type Context, drawObject, LINE_HEIGHT, textBox, textFont } from "../core/render";
+import { type Context, drawObject } from "../core/render";
 import type { Annotation, Doc, Point, Rect, TextObject } from "../core/types";
 import { createCanvas, images } from "../platform/images";
 import { CAPTURE_DRAG } from "./Filmstrip";
@@ -43,7 +43,6 @@ const ACCENT = "#1597a5";
 /** Handles of tiny objects are spread to this many screen pixels, so they stay usable. */
 const MIN_FRAME = 36;
 Konva.dragButtons = [0];
-const [, measure] = createCanvas(1, 1);
 
 /** The usual sign for transparency; only shown in the editor, never exported. */
 const [checkerboard, checks] = createCanvas(16, 16);
@@ -86,8 +85,8 @@ export function Canvas(props: Props) {
   const [editing, setEditing] = useState<TextObject | null>(null);
   const [menu, setMenu] = useState<{ id: string; at: Point } | null>(null);
   const [dropping, setDropping] = useState(false);
-  /** Type of the object being dragged. An image may leave the current picture. */
-  const [moving, setMoving] = useState<Annotation["type"] | null>(null);
+  /** Object being dragged. */
+  const [movingId, setMovingId] = useState<string | null>(null);
   /** Follow size changes until the user zooms or pans. */
   const autoFit = useRef(true);
   const drawing = useRef<Point | null>(null);
@@ -295,13 +294,7 @@ export function Canvas(props: Props) {
     setDraft(done ? null : next);
     // The next number gets the size that was just chosen.
     if (done && next.type === "step") onStyle({ step: next.size });
-    if (done)
-      onCommit((d) =>
-        settleObject(
-          updateObject(d, next.id, () => next),
-          next.id,
-        ),
-      );
+    if (done) onCommit((d) => updateObject(d, next.id, () => next));
   };
 
   const openMenu = (e: Konva.KonvaEventObject<PointerEvent>) => {
@@ -363,17 +356,12 @@ export function Canvas(props: Props) {
         </Layer>
         <Layer>
           <Group
-            x={origin.x}
-            y={origin.y}
+            x={origin.x - area.x * scale}
+            y={origin.y - area.y * scale}
             scaleX={scale}
             scaleY={scale}
-            clip={
-              moving === "image" || draft?.type === "image"
-                ? undefined
-                : { x: 0, y: 0, width: area.width, height: area.height }
-            }
           >
-            <Group x={-area.x} y={-area.y}>
+            <Group clip={area}>
               <Shape
                 listening={false}
                 sceneFunc={(context) => {
@@ -384,16 +372,21 @@ export function Canvas(props: Props) {
                   if (base) ctx.drawImage(base, 0, 0);
                 }}
               />
-              {shown.map((object) => (
+            </Group>
+            {shown.map((object) => (
+              // What is being drawn or moved may leave the picture, which then grows.
+              <Group
+                key={object.id}
+                clip={object.id === draft?.id || object.id === movingId ? undefined : area}
+              >
                 <AnnotationShape
-                  key={object.id}
                   object={object}
                   interactive={tool === "select" || (tool === "step" && object.type === "step")}
                   scale={scale}
                   onSelect={() => onSelect(object.id)}
-                  onMoveStart={() => setMoving(object.type)}
+                  onMoveStart={() => setMovingId(object.id)}
                   onMove={(dx, dy) => {
-                    setMoving(null);
+                    setMovingId(null);
                     onCommit((d) => moveObject(d, object.id, dx, dy));
                   }}
                   onEdit={() => {
@@ -401,13 +394,13 @@ export function Canvas(props: Props) {
                     if (object.type === "step") onEditNumber();
                   }}
                 />
-              ))}
-            </Group>
+              </Group>
+            ))}
           </Group>
         </Layer>
         <Layer>
           <Group x={origin.x - area.x * scale} y={origin.y - area.y * scale}>
-            {selected && !drawing.current && !editing && !moving && (
+            {selected && !drawing.current && !editing && !movingId && (
               <Handles
                 object={selected}
                 scale={scale}
@@ -499,7 +492,7 @@ function isDrawn(object: Annotation, minimum: number): boolean {
 function boundsOf(object: Annotation): Rect | null {
   switch (object.type) {
     case "text":
-      return textBox(measure, object);
+      return textBox(object);
     case "step":
       return {
         x: object.at.x - object.size,
@@ -712,7 +705,7 @@ function TextEditor(props: {
 }) {
   const { object, scale, left, top, onDone } = props;
   const [text, setText] = useState(object.text);
-  const box = textBox(measure, { ...object, text: `${text}M` });
+  const box = textBox({ ...object, text: `${text}M` });
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     ref.current?.focus();

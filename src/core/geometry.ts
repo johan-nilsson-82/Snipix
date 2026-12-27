@@ -72,15 +72,16 @@ export function translate<T extends Annotation>(object: T, dx: number, dy: numbe
   }
 }
 
-/** Smallest whole-pixel rectangle around both. */
+/** Smallest whole-pixel rectangle around both; ignores rounding errors. */
 export function unionRect(a: Rect, b: Rect): Rect {
-  const x = Math.floor(Math.min(a.x, b.x));
-  const y = Math.floor(Math.min(a.y, b.y));
+  const slack = 0.01;
+  const x = Math.floor(Math.min(a.x, b.x) + slack);
+  const y = Math.floor(Math.min(a.y, b.y) + slack);
   return {
     x,
     y,
-    width: Math.ceil(Math.max(a.x + a.width, b.x + b.width)) - x,
-    height: Math.ceil(Math.max(a.y + a.height, b.y + b.height)) - y,
+    width: Math.ceil(Math.max(a.x + a.width, b.x + b.width) - slack) - x,
+    height: Math.ceil(Math.max(a.y + a.height, b.y + b.height) - slack) - y,
   };
 }
 

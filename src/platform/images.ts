@@ -1,3 +1,4 @@
+import { setTextMeasure } from "../core/bounds";
 import type { Context, ImageSource } from "../core/render";
 
 /** Source pixels of every image in use, kept outside the undoable document. */
@@ -72,3 +73,5 @@ export async function fromFile(file: Blob): Promise<HTMLCanvasElement> {
   bitmap.close();
   return canvas;
 }
+
+setTextMeasure(createCanvas(1, 1)[1]);

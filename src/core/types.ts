@@ -96,7 +96,7 @@ export type Annotation =
 
 /**
  * Plain JSON and never mutated. Coordinates are pixels of the base image, whose
- * top left is 0, 0. Inserted images may lie outside it and enlarge the picture.
+ * top left is 0, 0. Objects may lie outside it and enlarge the picture.
  * `objects` is in drawing order, back to front.
  */
 export interface Doc {

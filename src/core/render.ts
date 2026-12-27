@@ -1,15 +1,14 @@
+import {
+  arrowHeadLength,
+  HEAD_WIDTH,
+  headPolygon,
+  LINE_HEIGHT,
+  openHeadTip,
+  textFont,
+} from "./bounds";
 import { viewRect } from "./doc";
 import { distance } from "./geometry";
-import type {
-  Annotation,
-  ArrowHead,
-  ArrowObject,
-  Doc,
-  Point,
-  Rect,
-  StepObject,
-  TextObject,
-} from "./types";
+import type { Annotation, ArrowHead, ArrowObject, Doc, Point, StepObject } from "./types";
 
 /**
  * The only place annotations are drawn. The editor uses the same functions at
@@ -18,10 +17,6 @@ import type {
 export type Context = CanvasRenderingContext2D;
 export type ImageSource = CanvasImageSource & { width: number; height: number };
 export type ImageLookup = ReadonlyMap<string, ImageSource>;
-
-const FONT_FAMILY = '"Segoe UI", system-ui, -apple-system, Ubuntu, "Noto Sans", sans-serif';
-export const LINE_HEIGHT = 1.25;
-export const textFont = (size: number) => `600 ${size}px ${FONT_FAMILY}`;
 
 export function renderDoc(ctx: Context, doc: Doc, images: ImageLookup) {
   const view = viewRect(doc);
@@ -92,14 +87,11 @@ function polyline(ctx: Context, points: Point[]) {
   ctx.stroke();
 }
 
-function drawArrow(ctx: Context, { a, b, size, start, end, headSize }: ArrowObject) {
+function drawArrow(ctx: Context, arrow: ArrowObject) {
+  const { a, b, size, start, end } = arrow;
   const length = distance(a, b);
   if (length === 0) return;
-  const heads = Number(start !== "none") + Number(end !== "none");
-  const headLength = Math.min(
-    (Math.max(size * 3.6, 12) * headSize) / 100,
-    length / Math.max(1, heads),
-  );
+  const headLength = arrowHeadLength(arrow);
   // Work along the x axis, with `a` at 0 and `b` at `length`.
   ctx.translate(a.x, a.y);
   ctx.rotate(Math.atan2(b.y - a.y, b.x - a.x));
@@ -127,13 +119,14 @@ function drawArrow(ctx: Context, { a, b, size, start, end, headSize }: ArrowObje
  * how far behind that point the line has to stop to stay hidden under it.
  */
 function drawHead(ctx: Context, head: ArrowHead, length: number, size: number): number {
-  const half = length * 0.48;
-  const fill = (...points: [number, number][]) => {
+  const half = length * HEAD_WIDTH;
+  const polygon = headPolygon(head, length, size);
+  if (polygon.length > 0) {
     ctx.beginPath();
-    for (const [x, y] of points) ctx.lineTo(x, y);
+    for (const { x, y } of polygon) ctx.lineTo(x, y);
     ctx.closePath();
     ctx.fill();
-  };
+  }
   switch (head) {
     case "none":
       ctx.beginPath();
@@ -141,16 +134,12 @@ function drawHead(ctx: Context, head: ArrowHead, length: number, size: number): 
       ctx.fill();
       return 0;
     case "triangle":
-      fill([0, 0], [-length, -half], [-length, half]);
       return length * 0.8;
     case "barbed":
-      fill([0, 0], [-length, -half], [-length * 0.7, 0], [-length, half]);
       return length * 0.6;
     case "diamond":
-      fill([0, 0], [-length / 2, -half], [-length, 0], [-length / 2, half]);
       return length / 2;
     case "square":
-      fill([0, -half], [-half * 2, -half], [-half * 2, half], [0, half]);
       return half;
     case "circle":
       ctx.beginPath();
@@ -158,12 +147,9 @@ function drawHead(ctx: Context, head: ArrowHead, length: number, size: number): 
       ctx.fill();
       return half;
     case "bar":
-      fill([0, -half], [-size, -half], [-size, half], [0, half]);
       return size / 2;
     case "open": {
-      // Pulled back by the miter so the visible point ends at 0.
-      const miter = size / 2 / Math.sin(Math.atan2(half, length));
-      const tip = -Math.min(miter, length / 2);
+      const tip = openHeadTip(length, size);
       ctx.lineJoin = "miter";
       polyline(ctx, [
         { x: tip - length, y: -half },
@@ -196,13 +182,4 @@ export function readableOn(color: string): "#ffffff" | "#1a1a1a" {
   const value = Number.parseInt(color.slice(1), 16);
   const luma = 0.299 * ((value >> 16) & 255) + 0.587 * ((value >> 8) & 255) + 0.114 * (value & 255);
   return luma > 160 ? "#1a1a1a" : "#ffffff";
-}
-
-export function textBox(ctx: Context, object: TextObject): Rect {
-  ctx.save();
-  ctx.font = textFont(object.size);
-  const lines = object.text.split("\n");
-  const width = Math.max(...lines.map((line) => ctx.measureText(line).width));
-  ctx.restore();
-  return { ...object.at, width, height: lines.length * object.size * LINE_HEIGHT };
 }
