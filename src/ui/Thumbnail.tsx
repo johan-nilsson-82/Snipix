@@ -2,12 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { api, type SavedCapture } from "../platform/api";
 import { paint } from "../platform/images";
 
+/** File name without its extension. */
+export const captureTitle = (capture: SavedCapture) => capture.name.replace(/\.[^.]+$/, "");
+
 /** One thumbnail at a time: each briefly needs the whole screenshot in memory. */
 let queue: Promise<unknown> = Promise.resolve();
 
 /** Loads once it comes near the screen, and gives up its turn when it leaves again. */
 export function Thumbnail({ capture }: { capture: SavedCapture }) {
-  const { name, modified } = capture;
+  const { kind, name, modified } = capture;
   const ref = useRef<HTMLCanvasElement>(null);
   const [visible, setVisible] = useState(false);
   /** Version that is shown; a new modified time means new contents. */
@@ -40,5 +43,6 @@ export function Thumbnail({ capture }: { capture: SavedCapture }) {
     };
   }, [visible, name, modified]);
 
-  return <canvas ref={ref} width={120} height={75} />;
+  const picture = <canvas ref={ref} width={120} height={75} />;
+  return kind === "video" ? <span className="video-thumbnail">{picture}</span> : picture;
 }

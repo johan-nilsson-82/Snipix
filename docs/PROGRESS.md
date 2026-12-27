@@ -9,7 +9,7 @@ Milestones refer to the [implementation plan](https://github.com/johan-nilsson-8
 | M2 Capture | Done on Windows |
 | M3 Editor | Done on Windows |
 | M4 Releases | The Windows installer installs, upgrades and uninstalls. Not tried on a clean machine. No signing or releases |
-| M5 Extras | Window capture, gallery with deleting, hiding private parts and copying text done on Windows. No scrolling capture or video |
+| M5 Extras | Window capture, gallery with deleting, hiding private parts and copying text and silent video done on Windows. No scrolling capture |
 
 ## Tested on Windows 11 (build 26300), 2026-12-27
 
@@ -49,6 +49,14 @@ through the WebView2 debugging port.
   with at most one or two wrong characters per picture. A hidden line gave no text.
 - Hiding: pixelate, blur and black out drawn over text, one of them dragged, then saved. The PNG read back
   from disk held no readable text there.
+- Video of an animated page in Edge, which kept running under the frame: one minute gave 59.70 s of video for
+  59.66 s on the clock, and the page's own clock advanced exactly 50 s between 5 s and 55 s. Private memory
+  stayed near 110 MB. A 3840×2088 recording played 91 frames in 3 s.
+- Video colors equal a screenshot of the same area within 1 step of 255, with the encoder in the graphics card
+  and with the one in Windows (used for sizes the card refuses, such as 64×64).
+- Video sizes 750×150 (from 751×151), 64×64, 700×70, and 300×200 on the 100% display; 40×40 is refused. 26 short
+  recordings in a row, stopped by the bar and by starting a capture. Quitting while recording left a finished file.
+- Playing in Snipix, thumbnails, and Copy file (the clipboard held the file).
 - Installer, run silently with a renamed test build: install, start from the Start menu, upgrade from
   0.1.0 to 0.2.0 while running, uninstall. Settings survived; files, shortcuts and login entry were removed.
 - Thumbnail strip: lists saved captures newest first, opens or switches to them without duplicates,
@@ -61,6 +69,8 @@ pixels and layer order.
 
 ## Not tested
 
+- Video: clicking through the frame, recordings longer than a minute, other graphics cards, HDR displays,
+  a full disk, the tray menu item, Show in folder, and other video players.
 - Deleting from a drive without a Recycle Bin, where Windows should ask first.
 - Copying text from photos, handwriting or pictures with columns.
 - Clicking through the installer's windows, SmartScreen warnings, and a machine without WebView2.
@@ -74,6 +84,9 @@ pixels and layer order.
 ## Known limitations
 
 - A selection cannot span two displays.
+- Videos have no sound and no pause, and cannot be trimmed.
+- The number of open Windows handles was about 830 after 3 recordings and 1,760 after 26. Memory did not
+  grow with it. Not investigated.
 - Wayland: no global shortcut, and overlay placement depends on the compositor.
 - On a display with a color profile, WebView2 color-manages the preview, so saturated colors may
   look slightly different on screen. Captured and exported pixels are not affected.

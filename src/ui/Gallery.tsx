@@ -2,10 +2,9 @@ import { useRef, useState } from "react";
 import type { SavedCapture } from "../platform/api";
 import { Dialog } from "./Dialog";
 import { Icon } from "./Icon";
-import { Thumbnail } from "./Thumbnail";
+import { captureTitle, Thumbnail } from "./Thumbnail";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
-const title = (capture: SavedCapture) => capture.name.replace(/\.png$/i, "");
 
 /** All saved captures, newest first. */
 export function Gallery(props: {
@@ -84,12 +83,12 @@ export function Gallery(props: {
               onClick={() => onOpen(capture)}
             >
               <Thumbnail capture={capture} />
-              <strong>{title(capture)}</strong>
+              <strong>{captureTitle(capture)}</strong>
               <span>{dateFormat.format(capture.modified)}</span>
             </button>
             <input
               type="checkbox"
-              aria-label={`Select ${title(capture)}`}
+              aria-label={`Select ${captureTitle(capture)}`}
               title="Select (hold Shift for a range)"
               checked={ticked.has(capture.path)}
               onChange={(e) =>

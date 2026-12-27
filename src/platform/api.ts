@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import type { Point, Rect } from "../core/types";
 import { type Pixels, pack, unpack } from "./images";
@@ -9,6 +9,7 @@ export interface Capabilities {
   wayland: boolean;
   globalShortcut: boolean;
   cursor: boolean;
+  video: boolean;
   verified: boolean;
   note: string | null;
 }
@@ -26,6 +27,7 @@ export interface Settings {
 }
 
 export interface SavedCapture {
+  kind: "image" | "video";
   name: string;
   path: string;
   modified: number;
@@ -37,7 +39,7 @@ export interface TextLanguage {
   name: string;
 }
 
-export type CaptureMode = "region" | "display";
+export type CaptureMode = "region" | "display" | "video";
 export type CaptureAction = "save" | "copy";
 
 export function errorMessage(error: unknown): string {
@@ -66,6 +68,13 @@ export const api = {
   thumbnail: async (name: string) =>
     unpack(await invoke<ArrayBuffer>("capture_thumbnail", { name })),
   openCapture: async (name: string) => unpack(await invoke<ArrayBuffer>("open_capture", { name })),
+  /** Address a video element can play. */
+  videoSource: async (name: string) => convertFileSrc(await invoke<string>("video_file", { name })),
+  copyFile: (name: string) => invoke("copy_file", { name }),
+  showInFolder: (name: string) => invoke("show_in_folder", { name }),
+  /** Milliseconds since the recording started. */
+  recordingTime: () => invoke<number>("recording_time"),
+  stopRecording: () => invoke("stop_recording"),
   /** Moves them to the Recycle Bin; list the captures afterwards to see what is gone. */
   deleteCaptures: (names: string[]) => invoke("delete_captures", { names }),
   /** Best guess first; empty where text cannot be read. */
@@ -80,6 +89,8 @@ export const api = {
 
 /** Only valid inside an overlay window; Rust identifies it by its label. */
 export const overlayApi = {
+  /** What happens with the selection; null once the capture has ended. */
+  mode: () => invoke<CaptureMode | null>("overlay_mode"),
   frame: async () => unpack(await invoke<ArrayBuffer>("overlay_frame")),
   ready: () => invoke("overlay_ready"),
   focus: () => invoke("overlay_focus"),

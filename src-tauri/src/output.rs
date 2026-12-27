@@ -8,7 +8,7 @@ use std::{
     io::{Cursor, ErrorKind, Write},
     path::{Path, PathBuf},
     sync::Mutex,
-    time::UNIX_EPOCH,
+    time::{SystemTime, UNIX_EPOCH},
 };
 
 use arboard::Clipboard;
@@ -65,6 +65,10 @@ impl ClipboardState {
         self.with(|clipboard| clipboard.set_text(text))
     }
 
+    pub fn write_files(&self, files: &[PathBuf]) -> AppResult<()> {
+        self.with(|clipboard| clipboard.set().file_list(files))
+    }
+
     pub fn read(&self) -> AppResult<RgbaImage> {
         let data = self.with(|clipboard| clipboard.get_image())?;
         RgbaImage::from_raw(
@@ -92,52 +96,82 @@ pub fn write_png(image: &RgbaImage, path: &Path) -> AppResult<()> {
     fs::write(path, encode_png(image)?).map_err(|e| file_error(path, e))
 }
 
-/// Save as the next `image1.png`, `image2.png`… and return the path. Counts on
-/// from the highest existing number and never overwrites a file.
-pub fn save_numbered(image: &RgbaImage, folder: &Path) -> AppResult<PathBuf> {
-    let png = encode_png(image)?;
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Kind {
+    Image,
+    Video,
+}
+
+impl Kind {
+    fn file_name(self, number: u64) -> String {
+        match self {
+            Kind::Image => format!("image{number}.png"),
+            Kind::Video => format!("video{number}.mp4"),
+        }
+    }
+
+    /// Kind and number for `image12.png` or `video3.mp4`; `None` for any other name.
+    fn parse(name: &str) -> Option<(Kind, u32)> {
+        let name = name.to_lowercase();
+        let (kind, number) = match name.strip_suffix(".png") {
+            Some(name) => (Kind::Image, name.strip_prefix("image")?),
+            None => (
+                Kind::Video,
+                name.strip_suffix(".mp4")?.strip_prefix("video")?,
+            ),
+        };
+        Some((kind, number.parse().ok()?))
+    }
+}
+
+/// Create the next `image1.png`, `image2.png`… or `video1.mp4`… as an empty file.
+/// Counts on from the highest existing number and never overwrites a file.
+pub fn reserve(folder: &Path, kind: Kind) -> AppResult<(File, PathBuf)> {
     fs::create_dir_all(folder).map_err(|e| file_error(folder, e))?;
-    let mut number = next_number(folder).map_err(|e| file_error(folder, e))?;
+    let mut number = next_number(folder, kind).map_err(|e| file_error(folder, e))?;
     loop {
-        let path = folder.join(format!("image{number}.png"));
+        let path = folder.join(kind.file_name(number));
         match File::create_new(&path) {
-            Ok(mut file) => {
-                return match file.write_all(&png) {
-                    Ok(()) => Ok(path),
-                    Err(e) => {
-                        drop(file);
-                        let _ = fs::remove_file(&path);
-                        Err(file_error(&path, e))
-                    }
-                };
-            }
+            Ok(file) => return Ok((file, path)),
             Err(e) if e.kind() == ErrorKind::AlreadyExists => number += 1,
             Err(e) => return Err(file_error(&path, e)),
         }
     }
 }
 
-fn next_number(folder: &Path) -> std::io::Result<u64> {
-    let highest = numbered_files(folder)?.map(|(number, _)| number).max();
+/// Save under the next free number and return the path.
+pub fn save_numbered(image: &RgbaImage, folder: &Path) -> AppResult<PathBuf> {
+    let png = encode_png(image)?;
+    let (mut file, path) = reserve(folder, Kind::Image)?;
+    match file.write_all(&png) {
+        Ok(()) => Ok(path),
+        Err(e) => {
+            drop(file);
+            let _ = fs::remove_file(&path);
+            Err(file_error(&path, e))
+        }
+    }
+}
+
+fn next_number(folder: &Path, kind: Kind) -> std::io::Result<u64> {
+    let highest = numbered_files(folder)?
+        .filter(|(k, _, _)| *k == kind)
+        .map(|(_, number, _)| number)
+        .max();
     Ok(highest.map_or(1, |n| u64::from(n) + 1))
 }
 
-fn numbered_files(folder: &Path) -> std::io::Result<impl Iterator<Item = (u32, DirEntry)>> {
+fn numbered_files(folder: &Path) -> std::io::Result<impl Iterator<Item = (Kind, u32, DirEntry)>> {
     Ok(fs::read_dir(folder)?.flatten().filter_map(|entry| {
-        let number = capture_number(entry.file_name().to_str()?)?;
-        Some((number, entry))
+        let (kind, number) = Kind::parse(entry.file_name().to_str()?)?;
+        Some((kind, number, entry))
     }))
-}
-
-/// 12 for `image12.png`; `None` for any other name.
-fn capture_number(name: &str) -> Option<u32> {
-    let name = name.to_lowercase();
-    let number = name.strip_prefix("image")?.strip_suffix(".png")?;
-    number.parse().ok()
 }
 
 #[derive(Debug, Serialize)]
 pub struct SavedCapture {
+    pub kind: Kind,
     pub name: String,
     pub path: PathBuf,
     /// Milliseconds since 1970; tells the UI when a thumbnail is outdated.
@@ -146,46 +180,63 @@ pub struct SavedCapture {
 
 /// All saved captures, newest first. A folder that does not exist yet is empty.
 pub fn list_captures(folder: &Path) -> AppResult<Vec<SavedCapture>> {
-    let mut files: Vec<_> = match numbered_files(folder) {
-        Ok(files) => files.collect(),
+    let files = match numbered_files(folder) {
+        Ok(files) => files,
         Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
         Err(e) => return Err(file_error(folder, e)),
     };
-    files.sort_by_key(|(number, _)| Reverse(*number));
-    Ok(files
-        .into_iter()
-        .map(|(_, entry)| SavedCapture {
-            name: entry.file_name().to_string_lossy().into_owned(),
-            path: entry.path(),
-            modified: entry
-                .metadata()
-                .and_then(|m| m.modified())
-                .ok()
-                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-                .map_or(0, |d| d.as_millis() as u64),
+    let mut files: Vec<_> = files
+        .map(|(kind, number, entry)| {
+            let (created, modified) = entry.metadata().map_or((0, 0), |m| {
+                let modified = millis(m.modified());
+                (m.created().map_or(modified, |t| millis(Ok(t))), modified)
+            });
+            let capture = SavedCapture {
+                kind,
+                name: entry.file_name().to_string_lossy().into_owned(),
+                path: entry.path(),
+                modified,
+            };
+            (created, number, capture)
         })
-        .collect())
+        .collect();
+    // Pictures and videos count separately, so the number alone gives no order.
+    files.sort_by_key(|(created, number, _)| Reverse((*created, *number)));
+    Ok(files.into_iter().map(|(_, _, capture)| capture).collect())
 }
 
-/// Only `imageN.png` directly in `folder` is allowed.
-fn capture_path(folder: &Path, name: &str) -> AppResult<PathBuf> {
-    match capture_number(name) {
-        Some(_) => Ok(folder.join(name)),
-        None => Err(AppError::Invalid(format!(
+fn millis(time: std::io::Result<SystemTime>) -> u64 {
+    time.ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_millis() as u64)
+}
+
+/// Only `imageN.png` and `videoN.mp4` directly in `folder` are allowed.
+fn capture_path(folder: &Path, name: &str, only: Option<Kind>) -> AppResult<PathBuf> {
+    match Kind::parse(name) {
+        Some((kind, _)) if only.is_none_or(|k| k == kind) => Ok(folder.join(name)),
+        _ => Err(AppError::Invalid(format!(
             "{name} is not a Snipix capture."
         ))),
     }
 }
 
+pub fn video_path(folder: &Path, name: &str) -> AppResult<PathBuf> {
+    capture_path(folder, name, Some(Kind::Video))
+}
+
 /// Paths of the captures that still exist. One wrong name refuses them all.
 pub fn capture_paths(folder: &Path, names: &[String]) -> AppResult<Vec<PathBuf>> {
-    let paths: AppResult<Vec<_>> = names.iter().map(|n| capture_path(folder, n)).collect();
+    let paths: AppResult<Vec<_>> = names
+        .iter()
+        .map(|n| capture_path(folder, n, None))
+        .collect();
     Ok(paths?.into_iter().filter(|p| p.exists()).collect())
 }
 
 /// Load a capture by file name.
 pub fn read_capture(folder: &Path, name: &str) -> AppResult<(RgbaImage, PathBuf)> {
-    let path = capture_path(folder, name)?;
+    let path = capture_path(folder, name, Some(Kind::Image))?;
     let bytes = fs::read(&path)
         .map_err(|e| AppError::File(format!("Could not open {}: {e}", path.display())))?;
     let image = image::load_from_memory(&bytes)
@@ -318,6 +369,25 @@ mod tests {
         let gone_is_skipped = paths(&["image2.png", "image99.png"]).unwrap();
         assert_eq!(gone_is_skipped, [dir.join("image2.png")]);
         assert!(paths(&["image2.png", "holiday.png"]).is_err());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn pictures_and_videos_count_separately_and_are_listed_together() {
+        let dir = std::env::temp_dir().join(format!("snipix-kinds-{}", std::process::id()));
+        let names = || -> Vec<_> {
+            let captures = list_captures(&dir).unwrap();
+            captures.into_iter().map(|c| c.name).collect()
+        };
+        for _ in 0..2 {
+            save_numbered(&sample(), &dir).unwrap();
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        let (_, video) = reserve(&dir, Kind::Video).unwrap();
+        assert_eq!(names(), ["video1.mp4", "image2.png", "image1.png"]);
+        assert_eq!(video_path(&dir, "video1.mp4").unwrap(), video);
+        assert!(video_path(&dir, "image1.png").is_err());
+        assert!(read_capture(&dir, "video1.mp4").is_err());
         fs::remove_dir_all(&dir).unwrap();
     }
 

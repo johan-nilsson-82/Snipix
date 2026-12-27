@@ -39,3 +39,7 @@
 13. **Text recognition is the one in Windows.** It is offline and adds nothing to the download, but
    only knows the languages installed in Windows. It reads the finished picture, so hidden parts
    cannot be read.
+14. **Video with what Windows has.** Graphics Capture and Media Foundation make an MP4 without adding a
+   video library. The encoder in the graphics card is tried on a few frames first, because some refuse
+   a size only after they started. Colors are converted to BT.709 by us: Media Foundation uses BT.601,
+   which players then show wrong. The frame and the bar are excluded from capture.

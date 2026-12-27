@@ -21,18 +21,20 @@ use crate::{
     capture::{self, Area, Display, Frame, Window},
     commands,
     error::{AppError, AppResult},
-    output, AppState, MAIN,
+    output, recorder, AppState, MAIN,
 };
 
 const OVERLAY_PREFIX: &str = "overlay-";
 /// Time for the compositor to remove our own window from the screen.
 const HIDE_DELAY: Duration = Duration::from_millis(250);
 
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Mode {
     Region,
     Display,
+    /// Select a region, then record it instead of saving a picture.
+    Video,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
@@ -52,6 +54,7 @@ pub struct Rect {
 
 struct Active {
     id: u64,
+    mode: Mode,
     frames: Vec<(String, Frame)>,
     /// Front to back, from the moment of the capture.
     windows: Vec<Window>,
@@ -75,6 +78,10 @@ impl Sessions {
             .is_some_and(|a| a.id == id)
     }
 
+    pub fn mode(&self) -> Option<Mode> {
+        self.active.lock().unwrap().as_ref().map(|a| a.mode)
+    }
+
     pub fn frame_bytes(&self, label: &str) -> AppResult<Vec<u8>> {
         let active = self.active.lock().unwrap();
         active
@@ -86,9 +93,12 @@ impl Sessions {
     }
 }
 
-/// Start a capture. If one is already running it is cancelled instead, so a
-/// second press of the shortcut always gets the user out.
+/// Start a capture. If one is already running it is cancelled instead, and a
+/// video is stopped, so a second press of the shortcut always gets the user out.
 pub fn start(app: &AppHandle, mode: Mode, delay: Duration) {
+    if app.state::<AppState>().recorder.stop() {
+        return;
+    }
     let sessions = &app.state::<AppState>().sessions;
     let id = {
         let mut active = sessions.active.lock().unwrap();
@@ -102,6 +112,7 @@ pub fn start(app: &AppHandle, mode: Mode, delay: Duration) {
             .is_some_and(|w| w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false));
         *active = Some(Active {
             id,
+            mode,
             frames: Vec::new(),
             windows: Vec::new(),
             restore_main,
@@ -302,17 +313,23 @@ fn nested(areas: &[Area], display: &Display) -> Vec<Rect> {
 }
 
 pub fn finish(app: &AppHandle, label: &str, rect: Rect, action: Action) -> AppResult<()> {
-    let image = {
+    let (mode, display, image) = {
         let sessions = &app.state::<AppState>().sessions;
         let active = sessions.active.lock().unwrap();
-        let frame = active
+        let (mode, frame) = active
             .iter()
-            .flat_map(|a| &a.frames)
-            .find(|(l, _)| l == label)
-            .map(|(_, f)| f)
+            .flat_map(|a| a.frames.iter().map(|(l, f)| (a.mode, l, f)))
+            .find(|(_, l, _)| *l == label)
+            .map(|(mode, _, f)| (mode, f))
             .ok_or_else(|| AppError::Capture("This capture has ended.".into()))?;
-        crop(&frame.image, rect)?
+        (mode, frame.display.clone(), crop(&frame.image, rect)?)
     };
+    if mode == Mode::Video {
+        // A part that is too small keeps the selection open, with the reason.
+        recorder::start(app, display, rect)?;
+        close(app);
+        return Ok(());
+    }
     let restore_main = close(app);
 
     match action {

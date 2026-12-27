@@ -98,6 +98,8 @@ pub struct Capabilities {
     pub wayland: bool,
     pub global_shortcut: bool,
     pub cursor: bool,
+    /// Whether videos can be recorded.
+    pub video: bool,
     /// Whether this platform's capture path has been exercised on real hardware.
     pub verified: bool,
     pub note: Option<&'static str>,

@@ -33,6 +33,7 @@ import { SettingsDialog } from "./SettingsDialog";
 import { displayShortcut } from "./shortcut";
 import { TextDialog } from "./TextDialog";
 import { DEFAULT_STYLE, type Style, TOOLS, type Tool, textLanguage } from "./tools";
+import { VideoDialog } from "./VideoDialog";
 
 type Notice = { text: string; error?: boolean };
 
@@ -77,6 +78,7 @@ export function App() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [capabilities, setCapabilities] = useState<Capabilities | null>(null);
   const [languages, setLanguages] = useState<TextLanguage[]>([]);
+  const [video, setVideo] = useState<SavedCapture | null>(null);
   const [readText, setReadText] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const counter = useRef(0);
@@ -151,6 +153,7 @@ export function App() {
 
   const openCapture = (capture: SavedCapture) =>
     attempt(async () => {
+      if (capture.kind === "video") return setVideo(capture);
       const open = workspace.tabs.find((t) => t.path === capture.path);
       if (open) {
         dispatch({ type: "activate", id: open.id });
@@ -189,6 +192,16 @@ export function App() {
     });
     const stops = [
       on("capture-ready", () => void attempt(receiveCapture)),
+      on<string>(
+        "video-ready",
+        (path) =>
+          void attempt(async () => {
+            const list = await api.listCaptures();
+            setCaptures(list);
+            setShowGallery(false);
+            setVideo(list.find((c) => c.path === path) ?? null);
+          }),
+      ),
       on("app-error", (e) => setNotice({ text: errorMessage(e), error: true })),
       on("quit-requested", () => setQuitting(true)),
     ];
@@ -268,7 +281,7 @@ export function App() {
         if (isUnsaved(t)) dispatch({ type: "detach", id: t.id });
         else closeTab(t);
       }
-      const count = gone.length === 1 ? "1 picture" : `${gone.length} pictures`;
+      const count = gone.length === 1 ? "1 file" : `${gone.length} files`;
       const kept = targets.length - gone.length;
       return `Deleted ${count}${kept > 0 ? `, ${kept} could not be deleted` : ""}.`;
     } catch (e) {
@@ -381,6 +394,15 @@ export function App() {
         <button type="button" onClick={() => capture("display")}>
           Full display
         </button>
+        {capabilities?.video && (
+          <button
+            type="button"
+            title="Record a window or a part of the screen as a video"
+            onClick={() => capture("video")}
+          >
+            Record
+          </button>
+        )}
         <InsertMenu
           others={workspace.tabs.filter((t) => t.id !== tab?.id)}
           canInsert={tab !== undefined}
@@ -591,6 +613,8 @@ export function App() {
           </button>
         </div>
       )}
+
+      {video && <VideoDialog key={video.path} video={video} onClose={() => setVideo(null)} />}
 
       {readText !== null && (
         <TextDialog

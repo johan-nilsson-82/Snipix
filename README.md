@@ -19,6 +19,8 @@ See [docs/PROGRESS.md](docs/PROGRESS.md) for what has been tested.
 | Select by keyboard | Arrows, `Space` to start, arrows, `Enter` |
 | Magnifier zoom | `+` / `-` or `Ctrl`+wheel |
 | Whole display | `Ctrl+A` |
+| Record a video | **Record** or the tray menu, then choose a window, a part or a region. Windows only |
+| Stop recording | **Stop** on the small bar, the capture shortcut, or the tray menu |
 | Save changes | `Ctrl+S` updates the same file, `Ctrl+Alt+S` saves as a new one |
 
 Text has a font, bold, italic and underline. **Bubble** puts it in a cartoon or square speech bubble;
@@ -46,6 +48,10 @@ saved picture. Tick pictures there (`Shift` for a range, `Ctrl+A` for all) and p
 them to the Recycle Bin. Whatever you insert or draw outside the
 picture enlarges it, and the empty area is transparent.
 Annotations become part of the picture when saved, so a reopened file cannot undo them.
+
+Videos are saved as `video1.mp4`, `video2.mp4`… next to the screenshots, 30 pictures a second, without sound.
+The red frame and the bar are not in the video. A recording covers a fixed area of the screen: it does
+not follow a window that is moved, and it shows whatever covers that area.
 
 Screenshots go to `Pictures\Snipix`; change the folder in Settings.
 

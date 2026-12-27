@@ -65,6 +65,11 @@ pub async fn start_capture(app: AppHandle, mode: Mode) {
 }
 
 #[tauri::command]
+pub fn overlay_mode(state: State<AppState>) -> Option<Mode> {
+    state.sessions.mode()
+}
+
+#[tauri::command]
 pub async fn overlay_frame(
     window: WebviewWindow,
     state: State<'_, AppState>,
@@ -170,12 +175,20 @@ pub fn get_save_folder(app: AppHandle) -> AppResult<PathBuf> {
 
 #[tauri::command]
 pub async fn list_captures(app: AppHandle) -> AppResult<Vec<SavedCapture>> {
-    output::list_captures(&save_folder(&app)?)
+    let recording = app.state::<AppState>().recorder.path();
+    let mut captures = output::list_captures(&save_folder(&app)?)?;
+    captures.retain(|c| Some(&c.path) != recording.as_ref());
+    Ok(captures)
 }
 
 #[tauri::command]
 pub async fn capture_thumbnail(app: AppHandle, name: String) -> AppResult<Response> {
-    let (image, _) = output::read_capture(&save_folder(&app)?, &name)?;
+    let folder = save_folder(&app)?;
+    let image = match output::video_path(&folder, &name) {
+        #[cfg(windows)]
+        Ok(path) => crate::video_windows::thumbnail(&path, 320, 200).map_err(AppError::File)?,
+        _ => output::read_capture(&folder, &name)?.0,
+    };
     Ok(Response::new(output::pack(&output::thumbnail(
         image, 320, 200,
     ))))
@@ -185,6 +198,51 @@ pub async fn capture_thumbnail(app: AppHandle, name: String) -> AppResult<Respon
 pub async fn open_capture(app: AppHandle, name: String) -> AppResult<Response> {
     let (image, path) = output::read_capture(&save_folder(&app)?, &name)?;
     Ok(Response::new(output::pack_with_path(&image, Some(&path))))
+}
+
+/// Path of a video, which the UI may read from then on.
+#[tauri::command]
+pub fn video_file(app: AppHandle, name: String) -> AppResult<PathBuf> {
+    let path = output::video_path(&save_folder(&app)?, &name)?;
+    app.asset_protocol_scope()
+        .allow_file(&path)
+        .map_err(|e| AppError::File(e.to_string()))?;
+    Ok(path)
+}
+
+/// Puts the file itself on the clipboard, to paste into a chat or a folder.
+#[tauri::command]
+pub async fn copy_file(app: AppHandle, name: String) -> AppResult<()> {
+    let files = output::capture_paths(&save_folder(&app)?, &[name])?;
+    app.state::<AppState>().clipboard.write_files(&files)
+}
+
+#[tauri::command]
+pub async fn show_in_folder(app: AppHandle, name: String) -> AppResult<()> {
+    let files = output::capture_paths(&save_folder(&app)?, &[name])?;
+    #[cfg(windows)]
+    for file in files {
+        use std::os::windows::process::CommandExt;
+        let path = file.to_string_lossy().replace('/', "\\");
+        std::process::Command::new("explorer.exe")
+            .raw_arg(format!("/select,\"{path}\""))
+            .spawn()
+            .map_err(|e| AppError::File(format!("The folder could not be opened: {e}")))?;
+    }
+    #[cfg(not(windows))]
+    drop(files);
+    Ok(())
+}
+
+/// Milliseconds since the recording started.
+#[tauri::command]
+pub fn recording_time(state: State<AppState>) -> u64 {
+    state.recorder.elapsed().as_millis() as u64
+}
+
+#[tauri::command]
+pub fn stop_recording(state: State<AppState>) {
+    state.recorder.stop();
 }
 
 /// Moves captures to the Recycle Bin. The user can refuse if that is not
@@ -297,5 +355,8 @@ pub fn set_unsaved(state: State<AppState>, unsaved: bool) {
 
 #[tauri::command]
 pub fn quit(app: AppHandle) {
-    app.exit(0);
+    std::thread::spawn(move || {
+        app.state::<AppState>().recorder.stop_and_wait();
+        app.exit(0);
+    });
 }

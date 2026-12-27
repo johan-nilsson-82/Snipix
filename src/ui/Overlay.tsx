@@ -58,14 +58,16 @@ export function Overlay({ label }: { label: string }) {
   const target = targetAt(targets, up);
   const [error, setError] = useState("");
   const [adjust, setAdjust] = useState(false);
+  const [video, setVideo] = useState(false);
   const [zoom, setZoom] = useState(() => Number(localStorage.getItem(ZOOM_KEY)) || 8);
 
   useEffect(() => {
     let live = true;
-    Promise.all([overlayApi.frame(), api.settings()])
-      .then(([pixels, settings]) => {
+    Promise.all([overlayApi.frame(), api.settings(), overlayApi.mode()])
+      .then(([pixels, settings, mode]) => {
         if (!live || !frameRef.current) return;
         setAdjust(settings.adjustSelection);
+        setVideo(mode === "video");
         paint(frameRef.current, pixels);
         setFrame({ width: pixels.width, height: pixels.height });
         setCursor({ x: pixels.width >> 1, y: pixels.height >> 1 });
@@ -330,10 +332,11 @@ export function Overlay({ label }: { label: string }) {
         />
       )}
       {adjust && box && rect && !drag && (
-        <OverlayActions box={box} viewport={viewport} rect={rect} onAction={finish} />
+        <OverlayActions box={box} viewport={viewport} rect={rect} video={video} onAction={finish} />
       )}
       {active && !rect && (
         <p className="overlay-help">
+          {video && "Choose what to record. "}
           {target
             ? "Click to take the marked part. Scroll up for a larger part or the whole window. "
             : ""}
@@ -349,9 +352,10 @@ function OverlayActions(props: {
   box: Rect;
   viewport: Size;
   rect: Rect;
+  video: boolean;
   onAction: (rect: Rect, action: CaptureAction) => void;
 }) {
-  const { box, viewport, rect, onAction } = props;
+  const { box, viewport, rect, video, onAction } = props;
   const width = 270;
   const below = box.y + box.height + 10;
   const top = below + 44 <= viewport.height ? below : Math.max(8, box.y + box.height - 54);
@@ -367,11 +371,13 @@ function OverlayActions(props: {
         {rect.width} × {rect.height}
       </span>
       <button type="button" className="primary" onClick={() => onAction(rect, "save")}>
-        Save
+        {video ? "Record" : "Save"}
       </button>
-      <button type="button" onClick={() => onAction(rect, "copy")}>
-        Copy
-      </button>
+      {!video && (
+        <button type="button" onClick={() => onAction(rect, "copy")}>
+          Copy
+        </button>
+      )}
       <button type="button" onClick={() => void overlayApi.cancel()}>
         Cancel
       </button>

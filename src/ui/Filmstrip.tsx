@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { SavedCapture } from "../platform/api";
 import { Icon } from "./Icon";
-import { Thumbnail } from "./Thumbnail";
+import { captureTitle, Thumbnail } from "./Thumbnail";
 
 /** Drag type carrying a capture's file name from the strip to the editor. */
 export const CAPTURE_DRAG = "application/x-snipix-capture";
@@ -50,8 +50,12 @@ export function Filmstrip(props: {
           <button
             type="button"
             key={capture.path}
-            title={`${capture.path}\nClick to open, or drag onto the picture to insert`}
-            draggable
+            title={
+              capture.kind === "video"
+                ? `${capture.path}\nClick to play`
+                : `${capture.path}\nClick to open, or drag onto the picture to insert`
+            }
+            draggable={capture.kind === "image"}
             onDragStart={(e) => {
               e.dataTransfer.setData(CAPTURE_DRAG, capture.name);
               e.dataTransfer.effectAllowed = "copy";
@@ -61,7 +65,7 @@ export function Filmstrip(props: {
           >
             <Thumbnail capture={capture} />
             <span>
-              {capture.name.replace(/\.png$/i, "")}
+              {captureTitle(capture)}
               {unsavedPaths.has(capture.path) && " •"}
             </span>
           </button>

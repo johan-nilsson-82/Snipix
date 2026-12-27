@@ -19,6 +19,7 @@ impl CaptureProvider for XcapProvider {
             wayland,
             global_shortcut: !wayland,
             cursor: cfg!(windows),
+            video: cfg!(windows),
             verified: cfg!(windows),
             note: if wayland {
                 Some("Wayland: the desktop may ask for permission on each capture. Global shortcuts are unavailable; bind a system shortcut or use the tray menu.")

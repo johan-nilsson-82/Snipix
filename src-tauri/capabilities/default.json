@@ -2,6 +2,6 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "The UI only needs events; everything else goes through Snipix's own commands.",
-  "windows": ["main", "overlay-*"],
+  "windows": ["main", "overlay-*", "recorder-*"],
   "permissions": ["core:event:default"]
 }

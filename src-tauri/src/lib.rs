@@ -6,10 +6,13 @@ mod commands;
 mod error;
 mod ocr;
 mod output;
+mod recorder;
 mod recycle;
 mod session;
 mod settings;
 mod shortcut;
+#[cfg(windows)]
+mod video_windows;
 
 use std::{sync::Mutex, time::Duration};
 
@@ -29,6 +32,7 @@ pub const MAIN: &str = "main";
 pub struct AppState {
     provider: Box<dyn CaptureProvider>,
     sessions: Sessions,
+    recorder: recorder::Recorder,
     clipboard: output::ClipboardState,
     settings: Mutex<Settings>,
     startup_error: Mutex<Option<AppError>>,
@@ -51,6 +55,7 @@ pub fn run() {
             app.manage(AppState {
                 provider: Box::new(XcapProvider),
                 sessions: Sessions::default(),
+                recorder: Default::default(),
                 clipboard: Default::default(),
                 settings: Mutex::new(settings),
                 startup_error: Mutex::new(None),
@@ -83,6 +88,7 @@ pub fn run() {
             commands::set_settings,
             commands::startup_error,
             commands::start_capture,
+            commands::overlay_mode,
             commands::overlay_frame,
             commands::overlay_ready,
             commands::overlay_focus,
@@ -99,6 +105,11 @@ pub fn run() {
             commands::list_captures,
             commands::capture_thumbnail,
             commands::open_capture,
+            commands::video_file,
+            commands::copy_file,
+            commands::show_in_folder,
+            commands::recording_time,
+            commands::stop_recording,
             commands::delete_captures,
             commands::text_languages,
             commands::read_text,
@@ -122,6 +133,8 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
                 None::<&str>,
             )?,
             &MenuItem::with_id(app, "display", "Capture full display", true, None::<&str>)?,
+            #[cfg(windows)]
+            &MenuItem::with_id(app, "video", "Record or stop video", true, None::<&str>)?,
             &PredefinedMenuItem::separator(app)?,
             &MenuItem::with_id(app, "open", "Open Snipix", true, None::<&str>)?,
             &MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?,
@@ -137,6 +150,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(move |app, event| match event.id().as_ref() {
             "region" => session::start(app, Mode::Region, menu_delay),
             "display" => session::start(app, Mode::Display, menu_delay),
+            "video" => session::start(app, Mode::Video, menu_delay),
             "open" => session::show_main(app),
             "quit" => request_quit(app),
             _ => {}
@@ -160,6 +174,6 @@ fn request_quit(app: &AppHandle) {
         session::show_main(app);
         let _ = app.emit_to(MAIN, "quit-requested", ());
     } else {
-        app.exit(0);
+        commands::quit(app.clone());
     }
 }
