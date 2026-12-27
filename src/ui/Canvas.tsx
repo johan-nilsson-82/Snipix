@@ -218,8 +218,18 @@ export function Canvas(props: Props) {
     if (tool === "text") {
       e.evt.preventDefault(); // keep the focus for the text box
       const top = { x: at.x, y: at.y - (style.text * LINE_HEIGHT) / 2 };
-      const { font, bold, italic, underline, bubble, fill } = style;
-      const look = { color, size: style.text, font, bold, italic, underline, bubble, fill };
+      const { font, bold, italic, underline, bubble, fill, outline } = style;
+      const look = {
+        color,
+        size: style.text,
+        font,
+        bold,
+        italic,
+        underline,
+        bubble,
+        fill,
+        outline,
+      };
       setEditing({ id, type: "text", at: top, text: "", tail: null, ...look });
       return;
     }

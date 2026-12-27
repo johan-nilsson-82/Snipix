@@ -48,6 +48,7 @@ export const DEFAULT_STYLE: Style = {
   ...DEFAULT_FONT,
   bubble: "none",
   fill: "#ffffff",
+  outline: null,
 };
 
 export const COLORS = [

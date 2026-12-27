@@ -20,7 +20,8 @@ See [docs/PROGRESS.md](docs/PROGRESS.md) for what has been tested.
 | Save changes | `Ctrl+S` updates the same file, `Ctrl+Alt+S` saves as a new one |
 
 Text has a font, bold, italic and underline. **Bubble** puts it in a cartoon or square speech bubble;
-drag the handle at the tip to point the tail. With **Shadow** on, **Copy** adds a soft shadow around the
+drag the handle at the tip to point the tail. Its outline has the color of the text unless you choose
+another one. With **Shadow** on, **Copy** adds a soft shadow around the
 picture; saved files stay without it.
 
 Arrows can have a different head at each end; choose them under **Start** and **End** at the top.

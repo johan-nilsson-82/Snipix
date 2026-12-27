@@ -158,6 +158,7 @@ export function Properties(props: Props) {
           <label>
             Font
             <select
+              className="font"
               value={text.font}
               onChange={(e) => {
                 const font = e.target.value;
@@ -204,17 +205,43 @@ export function Properties(props: Props) {
             </select>
           </label>
           {text.bubble !== "none" && (
-            <label>
-              Fill
-              <input
-                type="color"
-                value={text.fill}
-                onChange={(e) => {
-                  const fill = e.target.value;
-                  change("fill", { fill }, { fill });
-                }}
-              />
-            </label>
+            <>
+              <label>
+                Fill
+                <input
+                  type="color"
+                  value={text.fill}
+                  onChange={(e) => {
+                    const fill = e.target.value;
+                    change("fill", { fill }, { fill });
+                  }}
+                />
+              </label>
+              <div className="group">
+                <label>
+                  Outline
+                  <input
+                    type="color"
+                    value={text.outline ?? color}
+                    onChange={(e) => {
+                      const outline = e.target.value;
+                      change("outline", { outline }, { outline });
+                    }}
+                  />
+                </label>
+                {text.outline && (
+                  <button
+                    type="button"
+                    className="font-toggle"
+                    title="Same color as the text"
+                    aria-label="Outline in the same color as the text"
+                    onClick={() => change("outline", { outline: null }, { outline: null })}
+                  >
+                    <Icon name="close" />
+                  </button>
+                )}
+              </div>
+            </>
           )}
         </>
       )}

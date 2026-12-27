@@ -68,8 +68,10 @@ export interface FontStyle {
 export type BubbleShape = "none" | "cartoon" | "square";
 export interface BubbleStyle {
   bubble: BubbleShape;
-  /** Background of the bubble; its outline has the color of the text. */
+  /** Background of the bubble. */
   fill: string;
+  /** Color of the bubble's outline; null follows the color of the text. */
+  outline: string | null;
 }
 /** `at` is the top left of the text; a bubble lies around it. */
 export interface TextObject extends Base, FontStyle, BubbleStyle {

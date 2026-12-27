@@ -192,7 +192,7 @@ test("the bounds match what is really painted", () => {
   const style = { id: "o", color: "#ff0000", size: 14 };
   const a = { x: 150, y: 160 };
   const font = { font: "Times New Roman", bold: false, italic: false, underline: true };
-  const plain = { bubble: "none", fill: "#ffffff", tail: null } as const;
+  const plain = { bubble: "none", fill: "#ffffff", outline: null, tail: null } as const;
   const tails = [
     null,
     { x: 40, y: 60 },
@@ -222,7 +222,7 @@ test("the bounds match what is really painted", () => {
   }
   for (const bubble of ["cartoon", "square"] as const) {
     for (const tail of tails) {
-      const text = { text: "Hello\nyou", size: 30, bubble, fill: "#ffffff", tail };
+      const text = { text: "Hello\nyou", size: 30, bubble, fill: "#ffffff", outline: null, tail };
       objects.push({ ...style, ...font, ...text, type: "text", at: a });
     }
   }
@@ -273,4 +273,28 @@ test("a shadow leaves the picture untouched and fits its margin", () => {
   ] as const) {
     expect(alpha(x, y)).toBeLessThanOrEqual(3);
   }
+});
+
+test("a bubble's outline follows the text color until it gets its own", () => {
+  const outlinePixel = (outline: string | null) => {
+    const ctx = createCanvas(400, 400).getContext("2d");
+    drawObject(
+      ctx as unknown as Context,
+      {
+        id: "o",
+        type: "text",
+        at: { x: 100, y: 100 },
+        text: "Hi",
+        size: 50,
+        color: "#ff0000",
+        ...{ font: "Arial", bold: false, italic: false, underline: false },
+        ...{ bubble: "square", fill: "#ffff00", outline, tail: { x: 90, y: 300 } },
+      },
+      images,
+    );
+    // The top edge of the bubble lies 0.3 text sizes above the text.
+    return [...ctx.getImageData(110, 85, 1, 1).data];
+  };
+  expect(outlinePixel(null)).toEqual([255, 0, 0, 255]);
+  expect(outlinePixel("#0000ff")).toEqual([0, 0, 255, 255]);
 });

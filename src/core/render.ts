@@ -92,7 +92,7 @@ export function drawBubble(ctx: Context, object: TextObject) {
   for (const p of bubble.outline) ctx.lineTo(p.x, p.y);
   ctx.closePath();
   ctx.fillStyle = object.fill;
-  ctx.strokeStyle = object.color;
+  ctx.strokeStyle = object.outline ?? object.color;
   ctx.lineWidth = bubble.lineWidth;
   ctx.lineJoin = "round";
   ctx.fill();
