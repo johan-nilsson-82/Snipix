@@ -1,4 +1,5 @@
-import type { ArrowHead, StepShape } from "../core/types";
+import { DEFAULT_FONT } from "../core/bounds";
+import type { ArrowHead, FontStyle, StepShape } from "../core/types";
 import type { IconName } from "./Icon";
 
 export type Tool =
@@ -17,7 +18,7 @@ export const TOOLS: { id: Tool & IconName; label: string; key: string }[] = [
 ];
 
 /** Style for the next annotation; sizes are image pixels. */
-export interface Style {
+export interface Style extends FontStyle {
   color: string;
   stroke: number;
   text: number;
@@ -28,6 +29,8 @@ export interface Style {
   end: ArrowHead;
   headSize: number;
   shape: StepShape;
+  /** Copy pictures with a drop shadow. */
+  shadow: boolean;
 }
 
 export const DEFAULT_STYLE: Style = {
@@ -41,6 +44,8 @@ export const DEFAULT_STYLE: Style = {
   end: "triangle",
   headSize: 100,
   shape: "circle",
+  shadow: true,
+  ...DEFAULT_FONT,
 };
 
 export const COLORS = [
@@ -52,6 +57,24 @@ export const COLORS = [
   "#8b3fd1",
   "#1a1a1a",
   "#ffffff",
+];
+
+export const FONTS = [
+  "Segoe UI",
+  "Arial",
+  "Calibri",
+  "Cambria",
+  "Comic Sans MS",
+  "Consolas",
+  "Courier New",
+  "Georgia",
+  "Impact",
+  "Segoe Print",
+  "Segoe Script",
+  "Tahoma",
+  "Times New Roman",
+  "Trebuchet MS",
+  "Verdana",
 ];
 
 export const SIZE_LIMITS = { stroke: [1, 60], text: [8, 300], step: [8, 200] } as const;

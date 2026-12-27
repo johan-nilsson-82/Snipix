@@ -2,7 +2,14 @@ import { expect, test } from "bun:test";
 import { createCanvas } from "@napi-rs/canvas";
 import { paintedBounds, setTextMeasure } from "../src/core/bounds";
 import { addObject, addStep, createDoc, reorder, viewRect } from "../src/core/doc";
-import { type Context, drawObject, type ImageSource, renderDoc } from "../src/core/render";
+import {
+  type Context,
+  drawObject,
+  drawShadowed,
+  type ImageSource,
+  renderDoc,
+  shadowMargin,
+} from "../src/core/render";
 import { type Annotation, ARROW_HEADS, type ArrowHead, type Doc } from "../src/core/types";
 
 /** Every pixel has a unique color, so any offset or resampling is visible. */
@@ -184,12 +191,15 @@ test("a document survives JSON", () => {
 test("the bounds match what is really painted", () => {
   const style = { id: "o", color: "#ff0000", size: 14 };
   const a = { x: 150, y: 160 };
+  const font = { font: "Times New Roman", bold: false, italic: false, underline: true };
   const box = { ...a, width: 90, height: 60 };
   const objects: Annotation[] = [
     { ...style, type: "line", a, b: { x: 260, y: 230 } },
     { ...style, type: "pen", points: [a, { x: 200, y: 90 }, { x: 250, y: 260 }] },
     { ...style, type: "rect", box },
     { ...style, type: "highlight", box },
+    { ...style, ...font, type: "text", at: a, text: "fjord", size: 60 },
+    { ...style, ...font, type: "text", at: a, text: "jf\nÅgf", size: 60, italic: true },
     { ...style, type: "step", at: a, digits: 100, shape: "square", sequence: 0, n: 1 },
   ];
   for (const head of ARROW_HEADS) {
@@ -225,6 +235,28 @@ test("the bounds match what is really painted", () => {
     // Positive: something is cut off. Very negative: an unneeded margin.
     const worst = { ...object, errors };
     expect(Math.max(...errors), JSON.stringify(worst)).toBeLessThanOrEqual(1);
+    if (object.type === "text") continue; // its box includes the line spacing
     expect(Math.min(...errors), JSON.stringify(worst)).toBeGreaterThanOrEqual(-2);
+  }
+});
+
+test("a shadow leaves the picture untouched and fits its margin", () => {
+  const { left, top, right, bottom } = shadowMargin;
+  const [width, height] = [200 + left + right, 100 + top + bottom];
+  const ctx = createCanvas(width, height).getContext("2d");
+  drawShadowed(ctx as unknown as Context, images.get("base") as ImageSource);
+  const at = (x: number, y: number) => [...ctx.getImageData(x, y, 1, 1).data];
+  expect(at(left, top)).toEqual([0, 0, 40, 255]);
+  expect(at(left + 199, top + 99)).toEqual([199, 99, 40, 255]);
+  const alpha = (x: number, y: number) => at(x, y)[3] ?? 0;
+  expect(alpha(left + 201, top + 50)).toBeGreaterThan(60);
+  expect(alpha(left + 201, top + 50)).toBeGreaterThan(alpha(left - 2, top + 50));
+  for (const [x, y] of [
+    [0, height / 2],
+    [width - 1, height / 2],
+    [width / 2, 0],
+    [width / 2, height - 1],
+  ] as const) {
+    expect(alpha(x, y)).toBeLessThanOrEqual(3);
   }
 });

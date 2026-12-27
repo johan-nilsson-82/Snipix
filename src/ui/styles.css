@@ -190,6 +190,22 @@ button:has(> .icon) {
   background: var(--accent);
   color: #fff;
 }
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 4px;
+}
+.font-toggle {
+  width: 32px;
+  padding: 0;
+  justify-content: center;
+}
+.font-toggle[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
 .properties {
   display: flex;
   align-items: center;

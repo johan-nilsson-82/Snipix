@@ -8,7 +8,15 @@ import {
 } from "./bounds";
 import { viewRect } from "./doc";
 import { distance } from "./geometry";
-import type { Annotation, ArrowHead, ArrowObject, Doc, Point, StepObject } from "./types";
+import type {
+  Annotation,
+  ArrowHead,
+  ArrowObject,
+  Doc,
+  Point,
+  StepObject,
+  TextObject,
+} from "./types";
 
 /**
  * The only place annotations are drawn. The editor uses the same functions at
@@ -57,11 +65,7 @@ export function drawObject(ctx: Context, object: Annotation, images: ImageLookup
       break;
     }
     case "text":
-      ctx.font = textFont(object.size);
-      ctx.textBaseline = "top";
-      object.text.split("\n").forEach((line, i) => {
-        ctx.fillText(line, object.at.x, object.at.y + i * object.size * LINE_HEIGHT);
-      });
+      drawText(ctx, object);
       break;
     case "step":
       drawStep(ctx, object);
@@ -74,6 +78,42 @@ export function drawObject(ctx: Context, object: Annotation, images: ImageLookup
       break;
     }
   }
+  ctx.restore();
+}
+
+function drawText(ctx: Context, object: TextObject) {
+  const { at, size, underline } = object;
+  ctx.font = textFont(size, object);
+  ctx.textBaseline = "top";
+  object.text.split("\n").forEach((line, i) => {
+    const y = at.y + i * size * LINE_HEIGHT;
+    ctx.fillText(line, at.x, y);
+    if (!underline) return;
+    const { width, alphabeticBaseline = -size * 0.9 } = ctx.measureText(line);
+    ctx.fillRect(at.x, y - alphabeticBaseline + size * 0.08, width, Math.max(1, size / 15));
+  });
+}
+
+/** Drop shadow of a copied picture, in image pixels. */
+export const SHADOW = { x: 5, y: 5, blur: 20, color: "rgba(0, 0, 0, 0.5)" };
+const SHADOW_REACH = Math.ceil(SHADOW.blur * 1.4);
+
+/** Space the shadow needs on each side of a picture. */
+export const shadowMargin = {
+  left: SHADOW_REACH - SHADOW.x,
+  top: SHADOW_REACH - SHADOW.y,
+  right: SHADOW_REACH + SHADOW.x,
+  bottom: SHADOW_REACH + SHADOW.y,
+};
+
+/** Draws `picture` with a shadow that follows its visible outline. */
+export function drawShadowed(ctx: Context, picture: ImageSource) {
+  ctx.save();
+  ctx.shadowColor = SHADOW.color;
+  ctx.shadowBlur = SHADOW.blur;
+  ctx.shadowOffsetX = SHADOW.x;
+  ctx.shadowOffsetY = SHADOW.y;
+  ctx.drawImage(picture, shadowMargin.left, shadowMargin.top);
   ctx.restore();
 }
 

@@ -15,10 +15,13 @@
 6. **The picture grows with its content.** The exported area is the base image plus everything
    inserted or drawn, including line width; uncovered parts are transparent. An explicit crop wins
    until an object is placed, moved or resized outside it.
-7. **Saved on release.** Letting go of the mouse saves the capture as the next `imageN.png` and
+7. **Shadow only on copies.** A shadow in the saved file would be doubled when that file is opened
+   and copied again. On Windows the clipboard gets a transparent PNG and a bitmap on white, because
+   programs without transparency would show the shadow as black.
+8. **Saved on release.** Letting go of the mouse saves the capture as the next `imageN.png` and
    opens it in a new tab, with no dialog. Numbers count on from the highest one in the folder and
    files are never overwritten by a capture. If saving fails the capture still opens, unsaved.
    Fine adjustment after release is optional. This replaces the plan's "insert or open" question;
    **Insert image** lists every open capture instead.
-8. **Minimal permissions.** The web UI may only use events and Snipix's own commands. The
+9. **Minimal permissions.** The web UI may only use events and Snipix's own commands. The
    installer is per user and needs no administrator rights.

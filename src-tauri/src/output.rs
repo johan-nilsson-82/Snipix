@@ -1,7 +1,8 @@
 //! Clipboard and PNG output, plus the raw pixel format used over IPC.
 
+#[cfg(not(windows))]
+use std::borrow::Cow;
 use std::{
-    borrow::Cow,
     cmp::Reverse,
     fs::{self, DirEntry, File},
     io::{Cursor, ErrorKind, Write},
@@ -10,7 +11,9 @@ use std::{
     time::UNIX_EPOCH,
 };
 
-use arboard::{Clipboard, ImageData};
+use arboard::Clipboard;
+#[cfg(not(windows))]
+use arboard::ImageData;
 use image::{DynamicImage, ImageFormat, RgbaImage};
 use serde::Serialize;
 
@@ -41,6 +44,13 @@ impl ClipboardState {
         })
     }
 
+    #[cfg(windows)]
+    pub fn write(&self, image: &RgbaImage) -> AppResult<()> {
+        crate::clipboard_windows::write(image, &encode_png(image)?)
+            .map_err(|e| AppError::Clipboard(format!("The clipboard could not be used: {e}")))
+    }
+
+    #[cfg(not(windows))]
     pub fn write(&self, image: &RgbaImage) -> AppResult<()> {
         self.with(|clipboard| {
             clipboard.set_image(ImageData {

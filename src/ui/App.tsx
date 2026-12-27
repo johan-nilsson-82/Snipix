@@ -9,7 +9,7 @@ import {
   reorder,
   viewRect,
 } from "../core/doc";
-import { type ImageSource, renderDoc } from "../core/render";
+import { drawShadowed, type ImageSource, renderDoc, shadowMargin } from "../core/render";
 import type { Doc, Point } from "../core/types";
 import { emptyWorkspace, imagesOf, isUnsaved, type Tab, workspaceReducer } from "../core/workspace";
 import {
@@ -48,6 +48,14 @@ function exportDoc(doc: Doc): [HTMLCanvasElement, () => Pixels] {
   const [canvas, ctx] = createCanvas(width, height);
   renderDoc(ctx, doc, images);
   return [canvas, () => ctx.getImageData(0, 0, width, height)];
+}
+
+/** The shadow is only added to copies; in a saved file it would add up when edited again. */
+function shadowed(picture: HTMLCanvasElement): Pixels {
+  const { left, top, right, bottom } = shadowMargin;
+  const [canvas, ctx] = createCanvas(picture.width + left + right, picture.height + top + bottom);
+  drawShadowed(ctx, picture);
+  return ctx.getImageData(0, 0, canvas.width, canvas.height);
 }
 
 export function App() {
@@ -189,13 +197,14 @@ export function App() {
     attempt(async () => {
       if (!tab) return;
       const { id, doc } = tab;
-      const pixels = exportDoc(doc)[1]();
+      const [canvas, read] = exportDoc(doc);
       if (kind === "copy") {
-        await api.copyImage(pixels);
+        await api.copyImage(style.shadow ? shadowed(canvas) : read());
         dispatch({ type: "saved", id, doc });
         setNotice({ text: "Copied to the clipboard." });
         return;
       }
+      const pixels = read();
       const path =
         kind === "saveAs"
           ? await api.saveImageAs(pixels)
@@ -348,6 +357,14 @@ export function App() {
         <span className="spacer" />
         {tab && (
           <>
+            <label className="toggle" title="Add a shadow around the picture when it is copied">
+              <input
+                type="checkbox"
+                checked={style.shadow}
+                onChange={(e) => setStyle((s) => ({ ...s, shadow: e.target.checked }))}
+              />
+              Shadow
+            </label>
             <button type="button" title="Copy image (Ctrl+C)" onClick={() => output("copy")}>
               Copy
             </button>

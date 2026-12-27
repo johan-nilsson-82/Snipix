@@ -19,6 +19,9 @@ See [docs/PROGRESS.md](docs/PROGRESS.md) for what has been tested.
 | Whole display | `Ctrl+A` |
 | Save changes | `Ctrl+S` updates the same file, `Ctrl+Alt+S` saves as a new one |
 
+Text has a font, bold, italic and underline. With **Shadow** on, **Copy** adds a soft shadow around the
+picture; saved files stay without it.
+
 Arrows can have a different head at each end; choose them under **Start** and **End** at the top.
 
 Click a number to select it, drag a corner to resize it, or right-click it to type another number.

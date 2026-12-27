@@ -16,7 +16,7 @@ import {
 } from "../core/types";
 import { Icon } from "./Icon";
 import { NumberField } from "./NumberField";
-import { COLORS, HEAD_LABELS, SIZE_LIMITS, type Style, sizeKey, type Tool } from "./tools";
+import { COLORS, FONTS, HEAD_LABELS, SIZE_LIMITS, type Style, sizeKey, type Tool } from "./tools";
 
 interface Props {
   doc: Doc;
@@ -29,6 +29,12 @@ interface Props {
   onCommit: (change: (doc: Doc) => Doc, mergeKey?: string) => void;
   onDelete: () => void;
 }
+
+const FONT_TOGGLES = [
+  ["bold", "Bold", { fontWeight: 700 }],
+  ["italic", "Italic", { fontStyle: "italic" }],
+  ["underline", "Underline", { textDecoration: "underline" }],
+] as const;
 
 /** Options of the selected annotation, or of the next one to be drawn. */
 export function Properties(props: Props) {
@@ -54,6 +60,7 @@ export function Properties(props: Props) {
   const color =
     selected && "color" in selected ? selected.color : isHighlight ? style.highlight : style.color;
   const size = selected && "size" in selected ? selected.size : key ? style[key] : 0;
+  const text = selected?.type === "text" ? selected : style;
   const sequence = selected?.type === "step" ? selected.sequence : doc.sequenceStarts.length - 1;
 
   return (
@@ -134,6 +141,42 @@ export function Properties(props: Props) {
               Swap ends
             </button>
           )}
+        </>
+      )}
+      {type === "text" && (
+        <>
+          <label>
+            Font
+            <select
+              value={text.font}
+              onChange={(e) => {
+                const font = e.target.value;
+                change("font", { font }, { font });
+              }}
+            >
+              {FONTS.map((font) => (
+                <option key={font} style={{ fontFamily: `"${font}"` }}>
+                  {font}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="group">
+            {FONT_TOGGLES.map(([name, label, look]) => (
+              <button
+                type="button"
+                key={name}
+                aria-label={label}
+                title={label}
+                aria-pressed={text[name]}
+                className="font-toggle"
+                style={look}
+                onClick={() => change(name, { [name]: !text[name] }, { [name]: !text[name] })}
+              >
+                {label[0]}
+              </button>
+            ))}
+          </div>
         </>
       )}
       {type === "step" && (

@@ -1,24 +1,60 @@
 import { distance } from "./geometry";
-import type { Annotation, ArrowHead, ArrowObject, Point, Rect, TextObject } from "./types";
+import type {
+  Annotation,
+  ArrowHead,
+  ArrowObject,
+  FontStyle,
+  Point,
+  Rect,
+  TextObject,
+} from "./types";
 
-const FONT_FAMILY = '"Segoe UI", system-ui, -apple-system, Ubuntu, "Noto Sans", sans-serif';
+const FALLBACK = 'system-ui, -apple-system, Ubuntu, "Noto Sans", sans-serif';
+export const DEFAULT_FONT: FontStyle = {
+  font: "Segoe UI",
+  bold: true,
+  italic: false,
+  underline: false,
+};
 export const LINE_HEIGHT = 1.25;
-export const textFont = (size: number) => `600 ${size}px ${FONT_FAMILY}`;
+/** CSS font. Weight 600 becomes 700 in families that have no semibold. */
+export const textFont = (size: number, { font, bold, italic }: FontStyle = DEFAULT_FONT) =>
+  `${italic ? "italic " : ""}${bold ? 600 : 400} ${size}px "${font}", ${FALLBACK}`;
 
-type Measure = Pick<CanvasRenderingContext2D, "font" | "measureText">;
+type Measure = Pick<CanvasRenderingContext2D, "font" | "textBaseline" | "measureText">;
 let measure: Measure | null = null;
 /** Text can only be measured by a canvas, which the platform has to provide. */
 export const setTextMeasure = (context: Measure) => {
   measure = context;
 };
 
-export function textBox(object: TextObject): Rect {
+function measureLines(object: TextObject) {
   const lines = object.text.split("\n");
-  if (measure) measure.font = textFont(object.size);
-  const width = Math.max(
-    ...lines.map((line) => measure?.measureText(line).width ?? line.length * object.size * 0.6),
-  );
+  if (!measure) return lines.map((line) => ({ width: line.length * object.size * 0.6 }));
+  measure.font = textFont(object.size, object);
+  measure.textBaseline = "top";
+  return lines.map((line) => (measure as Measure).measureText(line));
+}
+
+export function textBox(object: TextObject): Rect {
+  const lines = measureLines(object);
+  const width = Math.max(...lines.map((line) => line.width));
   return { ...object.at, width, height: lines.length * object.size * LINE_HEIGHT };
+}
+
+/** The text box plus slanted or tall letters that reach out of it. */
+function textBounds(object: TextObject): Rect {
+  const { x, y } = object.at;
+  const box = textBox(object);
+  return measureLines(object).reduce<Rect>((area, line, i) => {
+    if (!("actualBoundingBoxLeft" in line)) return area;
+    const top = y + i * object.size * LINE_HEIGHT;
+    const left = Math.min(area.x, x - line.actualBoundingBoxLeft);
+    const up = Math.min(area.y, top - line.actualBoundingBoxAscent);
+    const right = Math.max(area.x + area.width, x + line.actualBoundingBoxRight);
+    const down = Math.max(area.y + area.height, top + line.actualBoundingBoxDescent);
+    return { x: left, y: up, width: right - left, height: down - up };
+  }, box);
 }
 
 export function arrowHeadLength({ a, b, size, start, end, headSize }: ArrowObject): number {
@@ -105,7 +141,7 @@ export function paintedBounds(object: Annotation): Rect {
     case "step":
       return around([{ ...object.at, r: object.size }]);
     case "text":
-      return textBox(object);
+      return textBounds(object);
     case "rect": {
       const { x, y, width, height } = object.box;
       const { size } = object;

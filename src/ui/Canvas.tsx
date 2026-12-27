@@ -31,7 +31,7 @@ import {
   resizeMarker,
   snapAngle,
 } from "../core/geometry";
-import { type Context, drawObject } from "../core/render";
+import { type Context, drawObject, SHADOW } from "../core/render";
 import type { Annotation, Doc, Point, Rect, TextObject } from "../core/types";
 import { createCanvas, images } from "../platform/images";
 import { CAPTURE_DRAG } from "./Filmstrip";
@@ -90,9 +90,18 @@ export function Canvas(props: Props) {
   /** Follow size changes until the user zooms or pans. */
   const autoFit = useRef(true);
   const drawing = useRef<Point | null>(null);
+  const pictureLayer = useRef<Konva.Layer>(null);
 
   const area = viewRect(doc);
   const scale = view.zoom / devicePixelRatio;
+
+  // Same shadow as in a copied picture: it follows whatever the layer shows.
+  useLayoutEffect(() => {
+    const canvas = pictureLayer.current?.getNativeCanvasElement();
+    if (!canvas) return;
+    const [x, y, blur] = [SHADOW.x, SHADOW.y, SHADOW.blur].map((v) => `${v * scale}px`);
+    canvas.style.filter = style.shadow ? `drop-shadow(${x} ${y} ${blur} ${SHADOW.color})` : "";
+  }, [style.shadow, scale]);
 
   useLayoutEffect(() => {
     const element = hostRef.current;
@@ -209,7 +218,9 @@ export function Canvas(props: Props) {
     if (tool === "text") {
       e.evt.preventDefault(); // keep the focus for the text box
       const top = { x: at.x, y: at.y - (style.text * LINE_HEIGHT) / 2 };
-      setEditing({ id, type: "text", at: top, text: "", color, size: style.text });
+      const { font, bold, italic, underline } = style;
+      const look = { color, size: style.text, font, bold, italic, underline };
+      setEditing({ id, type: "text", at: top, text: "", ...look });
       return;
     }
     drawing.current = at;
@@ -354,7 +365,7 @@ export function Canvas(props: Props) {
             fillPatternImage={checkerboard as unknown as HTMLImageElement}
           />
         </Layer>
-        <Layer>
+        <Layer ref={pictureLayer}>
           <Group
             x={origin.x - area.x * scale}
             y={origin.y - area.y * scale}
@@ -724,7 +735,8 @@ function TextEditor(props: {
         width: box.width * scale + 4,
         height: box.height * scale + 4,
         color: object.color,
-        font: textFont(object.size * scale),
+        font: textFont(object.size * scale, object),
+        textDecoration: object.underline ? "underline" : "none",
         lineHeight: LINE_HEIGHT,
       }}
       onChange={(e) => setText(e.target.value)}

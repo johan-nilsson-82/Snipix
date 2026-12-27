@@ -1,5 +1,7 @@
 mod autostart;
 mod capture;
+#[cfg(windows)]
+mod clipboard_windows;
 mod commands;
 mod error;
 mod output;

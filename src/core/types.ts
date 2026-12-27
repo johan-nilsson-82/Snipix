@@ -59,7 +59,13 @@ export interface PenObject extends Base {
   color: string;
   size: number;
 }
-export interface TextObject extends Base {
+export interface FontStyle {
+  font: string;
+  bold: boolean;
+  italic: boolean;
+  underline: boolean;
+}
+export interface TextObject extends Base, FontStyle {
   type: "text";
   at: Point;
   text: string;
