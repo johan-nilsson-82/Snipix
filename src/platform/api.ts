@@ -25,6 +25,12 @@ export interface Settings {
   autostart: boolean;
 }
 
+export interface SavedCapture {
+  name: string;
+  path: string;
+  modified: number;
+}
+
 export type CaptureMode = "region" | "display";
 export type CaptureAction = "save" | "copy";
 
@@ -49,6 +55,11 @@ export const api = {
   saveImage: (pixels: Pixels) => invoke<string>("save_image", pack(pixels)),
   saveImageAs: (pixels: Pixels) => invoke<string | null>("save_image_as", pack(pixels)),
   saveFolder: () => invoke<string>("get_save_folder"),
+  /** Captures in the save folder, newest first. */
+  listCaptures: () => invoke<SavedCapture[]>("list_captures"),
+  thumbnail: async (name: string) =>
+    unpack(await invoke<ArrayBuffer>("capture_thumbnail", { name })),
+  openCapture: async (name: string) => unpack(await invoke<ArrayBuffer>("open_capture", { name })),
   chooseFolder: () => invoke<string | null>("choose_folder"),
   setUnsaved: (unsaved: boolean) => invoke("set_unsaved", { unsaved }),
   quit: () => invoke("quit"),

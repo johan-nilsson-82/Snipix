@@ -18,11 +18,13 @@ import {
   type CaptureMode,
   errorMessage,
   on,
+  type SavedCapture,
   type Settings,
 } from "../platform/api";
 import { createCanvas, fromFile, fromPixels, images, type Pixels } from "../platform/images";
 import { Canvas } from "./Canvas";
 import { Dialog } from "./Dialog";
+import { Filmstrip } from "./Filmstrip";
 import { Icon } from "./Icon";
 import { Properties } from "./Properties";
 import { SettingsDialog } from "./SettingsDialog";
@@ -44,6 +46,7 @@ export function App() {
   const [style, setStyle] = useState<Style>(DEFAULT_STYLE);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [lockAspect, setLockAspect] = useState(true);
+  const [captures, setCaptures] = useState<SavedCapture[]>([]);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [closing, setClosing] = useState<Tab | null>(null);
   const [quitting, setQuitting] = useState(false);
@@ -105,12 +108,36 @@ export function App() {
     [tab],
   );
 
+  const refreshCaptures = useCallback(
+    () => attempt(async () => setCaptures(await api.listCaptures())),
+    [attempt],
+  );
+  useEffect(() => {
+    void refreshCaptures();
+    // Files may have been changed or deleted in another program.
+    window.addEventListener("focus", refreshCaptures);
+    return () => window.removeEventListener("focus", refreshCaptures);
+  }, [refreshCaptures]);
+
+  const openCapture = (capture: SavedCapture) =>
+    attempt(async () => {
+      const open = workspace.tabs.find((t) => t.path === capture.path);
+      if (open) {
+        dispatch({ type: "activate", id: open.id });
+        setSelectedId(null);
+        return;
+      }
+      const pixels = await api.openCapture(capture.name);
+      openImage(fromPixels(pixels), pixels.path);
+    });
+
   const receiveCapture = useCallback(async () => {
     const pixels = await api.takeCapture();
     if (!pixels) return;
     openImage(fromPixels(pixels), pixels.path);
     if (pixels.path) setNotice({ text: `Saved to ${pixels.path}` });
-  }, [openImage]);
+    void refreshCaptures();
+  }, [openImage, refreshCaptures]);
 
   useEffect(() => {
     void attempt(async () => {
@@ -157,6 +184,7 @@ export function App() {
             });
       if (!path) return;
       dispatch({ type: "saved", id, doc, path });
+      void refreshCaptures();
       setNotice({ text: `Saved to ${path}` });
     });
 
@@ -432,6 +460,13 @@ export function App() {
         </main>
       )}
 
+      <Filmstrip
+        captures={captures}
+        activePath={tab?.path ?? null}
+        unsavedPaths={new Set(workspace.tabs.filter(isUnsaved).map((t) => t.path))}
+        onOpen={openCapture}
+      />
+
       {notice && (
         <div className={notice.error ? "notice error" : "notice"} role="status">
           {notice.text}
@@ -471,7 +506,10 @@ export function App() {
         <SettingsDialog
           settings={settings}
           capabilities={capabilities}
-          onSaved={setSettings}
+          onSaved={(saved) => {
+            setSettings(saved);
+            void refreshCaptures();
+          }}
           onClose={() => setShowSettings(false)}
         />
       )}

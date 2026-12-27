@@ -91,6 +91,9 @@ pub fn run() {
             commands::save_image_as,
             commands::get_save_folder,
             commands::choose_folder,
+            commands::list_captures,
+            commands::capture_thumbnail,
+            commands::open_capture,
             commands::set_unsaved,
             commands::quit,
         ])

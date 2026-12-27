@@ -10,7 +10,7 @@ use crate::{
     autostart,
     capture::Capabilities,
     error::{AppError, AppResult},
-    output,
+    output::{self, SavedCapture},
     session::{self, Action, Mode, Rect},
     settings::{self, Settings},
     shortcut, AppState,
@@ -152,6 +152,25 @@ pub fn save_folder(app: &AppHandle) -> AppResult<PathBuf> {
 #[tauri::command]
 pub fn get_save_folder(app: AppHandle) -> AppResult<PathBuf> {
     save_folder(&app)
+}
+
+#[tauri::command]
+pub async fn list_captures(app: AppHandle) -> AppResult<Vec<SavedCapture>> {
+    output::list_captures(&save_folder(&app)?, 100)
+}
+
+#[tauri::command]
+pub async fn capture_thumbnail(app: AppHandle, name: String) -> AppResult<Response> {
+    let (image, _) = output::read_capture(&save_folder(&app)?, &name)?;
+    Ok(Response::new(output::pack(&output::thumbnail(
+        image, 240, 150,
+    ))))
+}
+
+#[tauri::command]
+pub async fn open_capture(app: AppHandle, name: String) -> AppResult<Response> {
+    let (image, path) = output::read_capture(&save_folder(&app)?, &name)?;
+    Ok(Response::new(output::pack_with_path(&image, Some(&path))))
 }
 
 #[tauri::command]

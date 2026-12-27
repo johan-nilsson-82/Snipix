@@ -19,6 +19,9 @@ See [docs/PROGRESS.md](docs/PROGRESS.md) for what has been tested.
 | Whole display | `Ctrl+A` |
 | Save changes | `Ctrl+S` updates the same file, `Ctrl+Alt+S` saves as a new one |
 
+The strip at the bottom shows saved screenshots, newest first; click one to open it.
+Annotations become part of the picture when saved, so a reopened file cannot undo them.
+
 Screenshots go to `Pictures\Snipix`; change the folder in Settings.
 
 In the editor: `V` select, `A` arrow, `L` line, `R` box, `T` text, `N` numbered step, `P` pen,

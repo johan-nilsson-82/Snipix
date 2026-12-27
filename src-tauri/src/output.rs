@@ -2,14 +2,17 @@
 
 use std::{
     borrow::Cow,
-    fs::{self, File},
+    cmp::Reverse,
+    fs::{self, DirEntry, File},
     io::{Cursor, ErrorKind, Write},
     path::{Path, PathBuf},
     sync::Mutex,
+    time::UNIX_EPOCH,
 };
 
 use arboard::{Clipboard, ImageData};
-use image::{ImageFormat, RgbaImage};
+use image::{DynamicImage, ImageFormat, RgbaImage};
+use serde::Serialize;
 
 use crate::error::{AppError, AppResult};
 
@@ -101,15 +104,79 @@ pub fn save_numbered(image: &RgbaImage, folder: &Path) -> AppResult<PathBuf> {
 }
 
 fn next_number(folder: &Path) -> std::io::Result<u64> {
-    let highest = fs::read_dir(folder)?
-        .flatten()
-        .filter_map(|entry| {
-            let name = entry.file_name().to_str()?.to_lowercase();
-            let number = name.strip_prefix("image")?.strip_suffix(".png")?;
-            number.parse::<u32>().ok()
-        })
-        .max();
+    let highest = numbered_files(folder)?.map(|(number, _)| number).max();
     Ok(highest.map_or(1, |n| u64::from(n) + 1))
+}
+
+fn numbered_files(folder: &Path) -> std::io::Result<impl Iterator<Item = (u32, DirEntry)>> {
+    Ok(fs::read_dir(folder)?.flatten().filter_map(|entry| {
+        let number = capture_number(entry.file_name().to_str()?)?;
+        Some((number, entry))
+    }))
+}
+
+/// 12 for `image12.png`; `None` for any other name.
+fn capture_number(name: &str) -> Option<u32> {
+    let name = name.to_lowercase();
+    let number = name.strip_prefix("image")?.strip_suffix(".png")?;
+    number.parse().ok()
+}
+
+#[derive(Debug, Serialize)]
+pub struct SavedCapture {
+    pub name: String,
+    pub path: PathBuf,
+    /// Milliseconds since 1970; tells the UI when a thumbnail is outdated.
+    pub modified: u64,
+}
+
+/// The newest saved captures first. A folder that does not exist yet is empty.
+pub fn list_captures(folder: &Path, limit: usize) -> AppResult<Vec<SavedCapture>> {
+    let mut files: Vec<_> = match numbered_files(folder) {
+        Ok(files) => files.collect(),
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(file_error(folder, e)),
+    };
+    files.sort_by_key(|(number, _)| Reverse(*number));
+    files.truncate(limit);
+    Ok(files
+        .into_iter()
+        .map(|(_, entry)| SavedCapture {
+            name: entry.file_name().to_string_lossy().into_owned(),
+            path: entry.path(),
+            modified: entry
+                .metadata()
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                .map_or(0, |d| d.as_millis() as u64),
+        })
+        .collect())
+}
+
+/// Load a capture by file name. Only `imageN.png` directly in `folder` is allowed.
+pub fn read_capture(folder: &Path, name: &str) -> AppResult<(RgbaImage, PathBuf)> {
+    if capture_number(name).is_none() {
+        return Err(AppError::Invalid(format!(
+            "{name} is not a Snipix capture."
+        )));
+    }
+    let path = folder.join(name);
+    let bytes = fs::read(&path)
+        .map_err(|e| AppError::File(format!("Could not open {}: {e}", path.display())))?;
+    let image = image::load_from_memory(&bytes)
+        .map_err(|e| AppError::File(format!("Could not open {}: {e}", path.display())))?;
+    Ok((image.into_rgba8(), path))
+}
+
+/// Shrink to fit, keeping the aspect ratio. Small images are left as they are.
+pub fn thumbnail(image: RgbaImage, width: u32, height: u32) -> RgbaImage {
+    if image.width() <= width && image.height() <= height {
+        return image;
+    }
+    DynamicImage::ImageRgba8(image)
+        .thumbnail(width, height)
+        .into_rgba8()
 }
 
 /// Width and height as little-endian u32, followed by RGBA rows.
@@ -194,6 +261,41 @@ mod tests {
         assert_eq!(name(), "image10.png");
         assert_eq!(fs::read(folder.join("Image9.PNG")).unwrap(), b"mine");
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn saved_captures_are_listed_newest_first_and_can_be_read() {
+        let dir = std::env::temp_dir().join(format!("snipix-list-{}", std::process::id()));
+        assert!(list_captures(&dir, 9).unwrap().is_empty());
+        for _ in 0..11 {
+            save_numbered(&sample(), &dir).unwrap();
+        }
+        fs::write(dir.join("holiday.png"), "").unwrap();
+        let names: Vec<_> = list_captures(&dir, 3)
+            .unwrap()
+            .into_iter()
+            .map(|c| c.name)
+            .collect();
+        assert_eq!(names, ["image11.png", "image10.png", "image9.png"]);
+        assert_eq!(read_capture(&dir, "image2.png").unwrap().0, sample());
+        for name in [
+            "holiday.png",
+            "../image1.png",
+            "image1.png/../x",
+            "image99.png",
+        ] {
+            assert!(read_capture(&dir, name).is_err());
+        }
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn thumbnails_fit_and_never_enlarge() {
+        assert_eq!(
+            thumbnail(RgbaImage::new(3840, 2160), 240, 150).dimensions(),
+            (240, 135)
+        );
+        assert_eq!(thumbnail(sample(), 240, 150), sample());
     }
 
     #[test]

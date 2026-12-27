@@ -31,6 +31,8 @@ through the WebView2 debugging port.
 - `Ctrl+A` and full display capture save the same way. Saving an edited capture updates its file.
 - The optional adjust step before saving. Close to tray, and a second launch reopening the first window.
 
+- Thumbnail strip: lists saved captures newest first, opens or switches to them without duplicates,
+  updates after saving, and drops files deleted elsewhere.
 - Hidden start (`--hidden`): no window, and the shortcut captures and saves from there. The login entry is
   written on start and removed when the setting is turned off. An actual sign-out and sign-in was not tried.
 
