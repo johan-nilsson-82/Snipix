@@ -10,7 +10,9 @@ use crate::{
     autostart,
     capture::Capabilities,
     error::{AppError, AppResult},
+    ocr,
     output::{self, SavedCapture},
+    recycle,
     session::{self, Action, Mode, Rect},
     settings::{self, Settings},
     shortcut, AppState,
@@ -92,9 +94,7 @@ pub async fn overlay_targets(
     y: u32,
 ) -> AppResult<Vec<Rect>> {
     let label = window.label().to_owned();
-    tauri::async_runtime::spawn_blocking(move || session::targets(&app, &label, x, y))
-        .await
-        .map_err(|e| AppError::Capture(e.to_string()))
+    in_background(move || session::targets(&app, &label, x, y)).await
 }
 
 #[tauri::command]
@@ -185,6 +185,57 @@ pub async fn capture_thumbnail(app: AppHandle, name: String) -> AppResult<Respon
 pub async fn open_capture(app: AppHandle, name: String) -> AppResult<Response> {
     let (image, path) = output::read_capture(&save_folder(&app)?, &name)?;
     Ok(Response::new(output::pack_with_path(&image, Some(&path))))
+}
+
+/// Moves captures to the Recycle Bin. The user can refuse if that is not
+/// possible, so look at the folder afterwards to see what is gone.
+#[tauri::command]
+pub async fn delete_captures(
+    app: AppHandle,
+    window: WebviewWindow,
+    names: Vec<String>,
+) -> AppResult<()> {
+    let files = output::capture_paths(&save_folder(&app)?, &names)?;
+    #[cfg(windows)]
+    let owner = window.hwnd().map_or(0, |handle| handle.0 as isize);
+    #[cfg(not(windows))]
+    let (owner, _) = (0, window);
+    in_background(move || recycle::recycle(&files, owner))
+        .await?
+        .map_err(|e| AppError::File(format!("The pictures could not be deleted: {e}")))
+}
+
+/// Languages text can be read in; empty where that is not possible.
+#[tauri::command]
+pub async fn text_languages() -> AppResult<Vec<ocr::Language>> {
+    in_background(ocr::languages).await
+}
+
+/// The image is the request body, the language tag a header.
+#[tauri::command]
+pub async fn read_text(request: Request<'_>) -> AppResult<String> {
+    let image = output::unpack(request_bytes(&request)?)?;
+    let language = request.headers().get("language");
+    let language = language
+        .and_then(|value| value.to_str().ok())
+        .ok_or_else(|| AppError::Invalid("No language was given.".into()))?
+        .to_owned();
+    in_background(move || ocr::read(&image, &language))
+        .await?
+        .map_err(|e| AppError::Capture(format!("The text could not be read: {e}")))
+}
+
+#[tauri::command]
+pub async fn copy_text(state: State<'_, AppState>, text: String) -> AppResult<()> {
+    state.clipboard.write_text(text)
+}
+
+async fn in_background<T: Send + 'static>(
+    run: impl FnOnce() -> T + Send + 'static,
+) -> AppResult<T> {
+    tauri::async_runtime::spawn_blocking(run)
+        .await
+        .map_err(|e| AppError::Invalid(e.to_string()))
 }
 
 #[tauri::command]

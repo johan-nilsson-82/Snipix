@@ -32,6 +32,9 @@ The highlighter is a freehand marker (hold Shift for a straight line) or a box; 
 **Black out** for passwords and numbers: pixelated or blurred text can sometimes be guessed. A capture is
 saved right away, so its file still shows everything until you save again.
 
+**Copy text** reads the text you drag over and puts it on the clipboard. Choose the language at the top;
+more can be added in the Windows language settings. Windows only.
+
 Arrows can have a different head at each end; choose them under **Start** and **End** at the top.
 
 Click a number to select it, drag a corner to resize it, or right-click it to type another number.
@@ -39,14 +42,15 @@ Click a number to select it, drag a corner to resize it, or right-click it to ty
 
 The strip at the bottom shows saved screenshots, newest first; click one to open it,
 or drag it onto the open picture to insert it as a layer. **All** (or `G`) opens a gallery of every
-saved picture. Whatever you insert or draw outside the
+saved picture. Tick pictures there (`Shift` for a range, `Ctrl+A` for all) and press **Delete** to move
+them to the Recycle Bin. Whatever you insert or draw outside the
 picture enlarges it, and the empty area is transparent.
 Annotations become part of the picture when saved, so a reopened file cannot undo them.
 
 Screenshots go to `Pictures\Snipix`; change the folder in Settings.
 
 In the editor: `V` select, `A` arrow, `L` line, `R` box, `T` text, `N` numbered step, `P` pen,
-`H` highlight, `B` hide, `C` crop. `Ctrl+V` pastes an image as a layer, `[` and `]` change layer order,
+`H` highlight, `B` hide, `C` crop, `X` copy text. `Ctrl+V` pastes an image as a layer, `[` and `]` change layer order,
 `Shift` snaps lines to 45° or temporarily switches the aspect lock, `Ctrl`+wheel zooms and
 the middle mouse button pans. Snipix starts in the tray when you sign in, so the shortcut works in any
 program (turn this off in Settings). Closing the window keeps it running; quit from the tray menu.

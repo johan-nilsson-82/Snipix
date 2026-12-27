@@ -4,7 +4,9 @@ mod capture;
 mod clipboard_windows;
 mod commands;
 mod error;
+mod ocr;
 mod output;
+mod recycle;
 mod session;
 mod settings;
 mod shortcut;
@@ -97,6 +99,10 @@ pub fn run() {
             commands::list_captures,
             commands::capture_thumbnail,
             commands::open_capture,
+            commands::delete_captures,
+            commands::text_languages,
+            commands::read_text,
+            commands::copy_text,
             commands::set_unsaved,
             commands::quit,
         ])

@@ -30,6 +30,7 @@ export type WorkspaceAction =
   | { type: "settle" }
   | { type: "undo" }
   | { type: "redo" }
+  | { type: "detach"; id: string }
   | { type: "saved"; id: string; doc: Doc; path?: string };
 
 export const emptyWorkspace: Workspace = { tabs: [], activeId: null };
@@ -114,6 +115,9 @@ export function workspaceReducer(state: Workspace, action: WorkspaceAction): Wor
         if (!doc) return t;
         return { ...t, doc, past: [...t.past, t.doc], future, mergeKey: null };
       });
+    // Its file was deleted, so saving must make a new one.
+    case "detach":
+      return mapTab(state, action.id, (t) => ({ ...t, path: null, saved: null }));
     case "saved":
       return mapTab(state, action.id, (t) => ({
         ...t,

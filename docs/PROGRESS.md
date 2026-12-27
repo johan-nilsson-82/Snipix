@@ -9,7 +9,7 @@ Milestones refer to the [implementation plan](https://github.com/johan-nilsson-8
 | M2 Capture | Done on Windows |
 | M3 Editor | Done on Windows |
 | M4 Releases | The Windows installer installs, upgrades and uninstalls. Not tried on a clean machine. No signing or releases |
-| M5 Extras | Window capture, gallery and hiding private parts done on Windows. No OCR, scrolling capture or video |
+| M5 Extras | Window capture, gallery with deleting, hiding private parts and copying text done on Windows. No scrolling capture or video |
 
 ## Tested on Windows 11 (build 26300), 2026-12-27
 
@@ -43,7 +43,10 @@ through the WebView2 debugging port.
   Windows Forms, not pasted into other programs).
 - Selecting a window or a part of it: exact sizes for a test window on a 150% display, and parts
   inside a page in Edge. Other programs were not checked one by one.
-- Gallery with 400 pictures.
+- Gallery with 400 pictures. Deleting three of eight put them in the Recycle Bin; the open one without
+  changes closed, the edited one stayed open and was saved under a new number.
+- Copying text: five lines of English, Swedish and code at 16 to 24 px, dark on light and light on dark,
+  with at most one or two wrong characters per picture. A hidden line gave no text.
 - Hiding: pixelate, blur and black out drawn over text, one of them dragged, then saved. The PNG read back
   from disk held no readable text there.
 - Installer, run silently with a renamed test build: install, start from the Start menu, upgrade from
@@ -58,6 +61,8 @@ pixels and layer order.
 
 ## Not tested
 
+- Deleting from a drive without a Recycle Bin, where Windows should ask first.
+- Copying text from photos, handwriting or pictures with columns.
 - Clicking through the installer's windows, SmartScreen warnings, and a machine without WebView2.
 - macOS and Linux: never compiled or run.
 - Displays left of or above the primary one (only unit tested), and changing displays mid-capture.

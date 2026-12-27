@@ -18,6 +18,7 @@ import {
   type RedactLook,
   type StepShape,
 } from "../core/types";
+import type { TextLanguage } from "../platform/api";
 import { Icon } from "./Icon";
 import { NumberField } from "./NumberField";
 import {
@@ -30,6 +31,7 @@ import {
   type Style,
   sizeKey,
   type Tool,
+  textLanguage,
 } from "./tools";
 
 interface Props {
@@ -38,10 +40,12 @@ interface Props {
   style: Style;
   selected: Annotation | undefined;
   lockAspect: boolean;
+  languages: TextLanguage[];
   onStyle: (style: Partial<Style>) => void;
   onLockAspect: (lock: boolean) => void;
   onCommit: (change: (doc: Doc) => Doc, mergeKey?: string) => void;
   onDelete: () => void;
+  onReadAll: () => void;
 }
 
 const FONT_TOGGLES = [
@@ -361,6 +365,27 @@ export function Properties(props: Props) {
               Remove crop
             </button>
           )}
+        </>
+      )}
+      {type === "ocr" && (
+        <>
+          <label>
+            Language
+            <select
+              value={textLanguage(style, props.languages)}
+              onChange={(e) => onStyle({ language: e.target.value })}
+            >
+              {props.languages.map(({ tag, name }) => (
+                <option key={tag} value={tag}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <span className="hint">Drag over the text to copy, or</span>
+          <button type="button" onClick={props.onReadAll}>
+            Read whole picture
+          </button>
         </>
       )}
       {type === "select" && (

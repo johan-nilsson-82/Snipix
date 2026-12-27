@@ -31,6 +31,12 @@ export interface SavedCapture {
   modified: number;
 }
 
+/** A language text can be read in. */
+export interface TextLanguage {
+  tag: string;
+  name: string;
+}
+
 export type CaptureMode = "region" | "display";
 export type CaptureAction = "save" | "copy";
 
@@ -60,6 +66,13 @@ export const api = {
   thumbnail: async (name: string) =>
     unpack(await invoke<ArrayBuffer>("capture_thumbnail", { name })),
   openCapture: async (name: string) => unpack(await invoke<ArrayBuffer>("open_capture", { name })),
+  /** Moves them to the Recycle Bin; list the captures afterwards to see what is gone. */
+  deleteCaptures: (names: string[]) => invoke("delete_captures", { names }),
+  /** Best guess first; empty where text cannot be read. */
+  textLanguages: () => invoke<TextLanguage[]>("text_languages"),
+  readText: (pixels: Pixels, language: string) =>
+    invoke<string>("read_text", pack(pixels), { headers: { language } }),
+  copyText: (text: string) => invoke("copy_text", { text }),
   chooseFolder: () => invoke<string | null>("choose_folder"),
   setUnsaved: (unsaved: boolean) => invoke("set_unsaved", { unsaved }),
   quit: () => invoke("quit"),

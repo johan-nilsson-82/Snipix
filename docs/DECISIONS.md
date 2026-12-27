@@ -33,3 +33,9 @@
    12 pixels, calculated from everything beneath, so the export holds nothing finer. Averages can
    still help someone guess short text in a known font, so the editor recommends Black out for
    passwords. The capture on disk stays as it was until the picture is saved.
+12. **Deleting goes through the Recycle Bin** without a question, because it can be undone there.
+   Windows asks first if a file would be gone for good. An open picture with changes stays open and
+   loses its file name, so saving it cannot overwrite a newer capture with the same number.
+13. **Text recognition is the one in Windows.** It is offline and adds nothing to the download, but
+   only knows the languages installed in Windows. It reads the finished picture, so hidden parts
+   cannot be read.

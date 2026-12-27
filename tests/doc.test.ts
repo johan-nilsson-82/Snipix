@@ -244,6 +244,12 @@ describe("undo history", () => {
     const tab = state.tabs[1]!;
     expect([tab.name, tab.path, isUnsaved(tab)]).toEqual(["image7", path, false]);
   });
+  test("a picture whose file was deleted is unsaved and does not reuse that file", () => {
+    const path = "/p/image7.png";
+    const opened = workspaceReducer(open, { type: "open", id: "c", name: "x", doc: base, path });
+    const tab = workspaceReducer(opened, { type: "detach", id: "c" }).tabs[1]!;
+    expect([tab.name, tab.path, isUnsaved(tab)]).toEqual(["image7", null, true]);
+  });
   test("copying keeps the file, saving sets it", () => {
     const saved = workspaceReducer(open, {
       type: "saved",

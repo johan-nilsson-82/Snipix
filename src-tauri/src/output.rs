@@ -61,6 +61,10 @@ impl ClipboardState {
         })
     }
 
+    pub fn write_text(&self, text: String) -> AppResult<()> {
+        self.with(|clipboard| clipboard.set_text(text))
+    }
+
     pub fn read(&self) -> AppResult<RgbaImage> {
         let data = self.with(|clipboard| clipboard.get_image())?;
         RgbaImage::from_raw(
@@ -163,14 +167,25 @@ pub fn list_captures(folder: &Path) -> AppResult<Vec<SavedCapture>> {
         .collect())
 }
 
-/// Load a capture by file name. Only `imageN.png` directly in `folder` is allowed.
-pub fn read_capture(folder: &Path, name: &str) -> AppResult<(RgbaImage, PathBuf)> {
-    if capture_number(name).is_none() {
-        return Err(AppError::Invalid(format!(
+/// Only `imageN.png` directly in `folder` is allowed.
+fn capture_path(folder: &Path, name: &str) -> AppResult<PathBuf> {
+    match capture_number(name) {
+        Some(_) => Ok(folder.join(name)),
+        None => Err(AppError::Invalid(format!(
             "{name} is not a Snipix capture."
-        )));
+        ))),
     }
-    let path = folder.join(name);
+}
+
+/// Paths of the captures that still exist. One wrong name refuses them all.
+pub fn capture_paths(folder: &Path, names: &[String]) -> AppResult<Vec<PathBuf>> {
+    let paths: AppResult<Vec<_>> = names.iter().map(|n| capture_path(folder, n)).collect();
+    Ok(paths?.into_iter().filter(|p| p.exists()).collect())
+}
+
+/// Load a capture by file name.
+pub fn read_capture(folder: &Path, name: &str) -> AppResult<(RgbaImage, PathBuf)> {
+    let path = capture_path(folder, name)?;
     let bytes = fs::read(&path)
         .map_err(|e| AppError::File(format!("Could not open {}: {e}", path.display())))?;
     let image = image::load_from_memory(&bytes)
@@ -296,6 +311,13 @@ mod tests {
         ] {
             assert!(read_capture(&dir, name).is_err());
         }
+        let paths = |names: &[&str]| {
+            let names: Vec<_> = names.iter().map(|n| n.to_string()).collect();
+            capture_paths(&dir, &names)
+        };
+        let gone_is_skipped = paths(&["image2.png", "image99.png"]).unwrap();
+        assert_eq!(gone_is_skipped, [dir.join("image2.png")]);
+        assert!(paths(&["image2.png", "holiday.png"]).is_err());
         fs::remove_dir_all(&dir).unwrap();
     }
 

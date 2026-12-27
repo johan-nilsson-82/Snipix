@@ -10,7 +10,7 @@ import {
   viewRect,
 } from "../core/doc";
 import { drawShadowed, type ImageSource, renderDoc, shadowMargin } from "../core/render";
-import type { Doc, Point } from "../core/types";
+import type { Doc, Point, Rect } from "../core/types";
 import { emptyWorkspace, imagesOf, isUnsaved, type Tab, workspaceReducer } from "../core/workspace";
 import {
   api,
@@ -20,6 +20,7 @@ import {
   on,
   type SavedCapture,
   type Settings,
+  type TextLanguage,
 } from "../platform/api";
 import { createCanvas, fromFile, fromPixels, images, type Pixels } from "../platform/images";
 import { Canvas } from "./Canvas";
@@ -30,7 +31,8 @@ import { Icon } from "./Icon";
 import { Properties } from "./Properties";
 import { SettingsDialog } from "./SettingsDialog";
 import { displayShortcut } from "./shortcut";
-import { DEFAULT_STYLE, type Style, TOOLS, type Tool } from "./tools";
+import { TextDialog } from "./TextDialog";
+import { DEFAULT_STYLE, type Style, TOOLS, type Tool, textLanguage } from "./tools";
 
 type Notice = { text: string; error?: boolean };
 
@@ -74,9 +76,12 @@ export function App() {
   const [showGallery, setShowGallery] = useState(false);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [capabilities, setCapabilities] = useState<Capabilities | null>(null);
+  const [languages, setLanguages] = useState<TextLanguage[]>([]);
+  const [readText, setReadText] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const counter = useRef(0);
 
+  const tools = TOOLS.filter((t) => t.id !== "ocr" || languages.length > 0);
   const tab = workspace.tabs.find((t) => t.id === workspace.activeId);
   const doc = tab?.doc;
   const selected = doc?.objects.find((o) => o.id === selectedId);
@@ -177,6 +182,7 @@ export function App() {
     void attempt(async () => {
       setCapabilities(await api.capabilities());
       setSettings(await api.settings());
+      setLanguages(await api.textLanguages());
       const problem = await api.startupError();
       await receiveCapture();
       if (problem) setNotice({ text: errorMessage(problem), error: true });
@@ -223,6 +229,17 @@ export function App() {
       setNotice({ text: `Saved to ${path}` });
     });
 
+  /** Reads what is visible, so hidden parts stay hidden here too. */
+  const copyText = (area?: Rect) =>
+    attempt(async () => {
+      if (!tab) return;
+      const pixels = exportDoc(area ? { ...tab.doc, crop: area } : tab.doc)[1]();
+      const text = await api.readText(pixels, textLanguage(style, languages));
+      if (!text) return setNotice({ text: "No text was found there." });
+      await api.copyText(text);
+      setReadText(text);
+    });
+
   const paste = () => attempt(async () => insertImage(fromPixels(await api.pasteImage())));
 
   const importFiles = (files: Iterable<File>) =>
@@ -238,6 +255,30 @@ export function App() {
     dispatch({ type: "close", id: target.id });
     setClosing(null);
     setSelectedId(null);
+  };
+
+  const deleteCaptures = async (targets: SavedCapture[]): Promise<string> => {
+    try {
+      await api.deleteCaptures(targets.map((c) => c.name));
+      const left = await api.listCaptures();
+      setCaptures(left);
+      const gone = targets.filter((c) => !left.some((l) => l.path === c.path));
+      for (const t of workspace.tabs) {
+        if (!gone.some((c) => c.path === t.path)) continue;
+        if (isUnsaved(t)) dispatch({ type: "detach", id: t.id });
+        else closeTab(t);
+      }
+      const count = gone.length === 1 ? "1 picture" : `${gone.length} pictures`;
+      const kept = targets.length - gone.length;
+      return `Deleted ${count}${kept > 0 ? `, ${kept} could not be deleted` : ""}.`;
+    } catch (e) {
+      return errorMessage(e);
+    }
+  };
+
+  const pickTool = (next: Tool) => {
+    setTool(next);
+    if (next !== "select") setSelectedId(null);
   };
 
   const deleteSelected = () => {
@@ -290,8 +331,8 @@ export function App() {
     else if (selected && key === "[") run(() => commit((d) => reorder(d, selected.id, "backward")));
     else if (key === "escape") run(() => (selectedId ? setSelectedId(null) : setTool("select")));
     else {
-      const match = TOOLS.find((t) => t.key === key);
-      if (match) run(() => setTool(match.id));
+      const match = tools.find((t) => t.key === key);
+      if (match) run(() => pickTool(match.id));
     }
   };
   const latestKeyHandler = useRef(onKey);
@@ -444,17 +485,14 @@ export function App() {
       {tab && doc ? (
         <main className="editor">
           <div className="tools" role="toolbar" aria-label="Tools">
-            {TOOLS.map((t) => (
+            {tools.map((t) => (
               <button
                 type="button"
                 key={t.id}
                 aria-label={t.label}
                 aria-pressed={tool === t.id}
                 title={`${t.label} (${t.key.toUpperCase()})`}
-                onClick={() => {
-                  setTool(t.id);
-                  if (t.id !== "select") setSelectedId(null);
-                }}
+                onClick={() => pickTool(t.id)}
               >
                 <Icon name={t.id} />
               </button>
@@ -469,7 +507,9 @@ export function App() {
             onStyle={(change) => setStyle((s) => ({ ...s, ...change }))}
             onLockAspect={setLockAspect}
             onCommit={commit}
+            languages={languages}
             onDelete={deleteSelected}
+            onReadAll={() => copyText()}
           />
           <Canvas
             key={tab.id}
@@ -482,6 +522,7 @@ export function App() {
             onCommit={commit}
             onStyle={(change) => setStyle((s) => ({ ...s, ...change }))}
             onDropCapture={dropCapture}
+            onReadText={copyText}
             onToolDone={() => setTool("select")}
             onEditNumber={() => document.getElementById("step-number")?.focus()}
           />
@@ -537,6 +578,7 @@ export function App() {
             setShowGallery(false);
             void openCapture(capture);
           }}
+          onDelete={deleteCaptures}
           onClose={() => setShowGallery(false)}
         />
       )}
@@ -548,6 +590,14 @@ export function App() {
             <Icon name="close" />
           </button>
         </div>
+      )}
+
+      {readText !== null && (
+        <TextDialog
+          text={readText}
+          onCopy={(text) => attempt(() => api.copyText(text))}
+          onClose={() => setReadText(null)}
+        />
       )}
 
       {closing && (

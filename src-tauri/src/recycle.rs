@@ -1,0 +1,81 @@
+//! Moves files to the Recycle Bin or trash.
+
+use std::path::PathBuf;
+
+/// A drive may have no Recycle Bin. Windows then asks before deleting for good,
+/// so afterwards some of the files can still be there.
+#[cfg(windows)]
+pub fn recycle(files: &[PathBuf], owner: isize) -> Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows::{
+        core::PCWSTR,
+        Win32::{
+            Foundation::HWND,
+            UI::Shell::{
+                SHFileOperationW, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT,
+                FOF_WANTNUKEWARNING, FO_DELETE, SHFILEOPSTRUCTW,
+            },
+        },
+    };
+
+    if files.is_empty() {
+        return Ok(()); // an empty list is an error to Windows
+    }
+    // Each path ends with a zero, and the list with another one.
+    let mut list: Vec<u16> = Vec::new();
+    for file in files {
+        let path = file.as_os_str().encode_wide();
+        list.extend(path.map(|c| {
+            if c == u16::from(b'/') {
+                u16::from(b'\\')
+            } else {
+                c
+            }
+        }));
+        list.push(0);
+    }
+    list.push(0);
+    let flags =
+        FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_WANTNUKEWARNING | FOF_SILENT | FOF_NOERRORUI;
+    let mut operation = SHFILEOPSTRUCTW {
+        hwnd: HWND(owner as *mut _),
+        wFunc: FO_DELETE,
+        pFrom: PCWSTR(list.as_ptr()),
+        fFlags: flags.0 as u16,
+        ..Default::default()
+    };
+    const CANCELLED: i32 = 1223;
+    match unsafe { SHFileOperationW(&mut operation) } {
+        0 | CANCELLED => Ok(()),
+        code => Err(format!("Windows error {code}")),
+    }
+}
+
+#[cfg(not(windows))]
+pub fn recycle(files: &[PathBuf], _owner: isize) -> Result<(), String> {
+    trash::delete_all(files).map_err(|e| e.to_string())
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    #[ignore = "leaves two small files in the Recycle Bin"]
+    fn only_the_given_files_disappear() {
+        let dir = std::env::temp_dir().join(format!("snipix-recycle-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let files: Vec<_> = ["a å.png", "b.png", "keep.png"]
+            .iter()
+            .map(|name| dir.join(name))
+            .collect();
+        for file in &files {
+            fs::write(file, "Snipix test").unwrap();
+        }
+        recycle(&files[..2], 0).unwrap();
+        assert!(!files[0].exists() && !files[1].exists() && files[2].exists());
+        recycle(&[], 0).unwrap();
+        fs::remove_dir_all(&dir).unwrap();
+    }
+}

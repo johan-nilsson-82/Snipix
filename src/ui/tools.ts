@@ -11,7 +11,17 @@ import type {
 import type { IconName } from "./Icon";
 
 export type Tool =
-  "select" | "arrow" | "line" | "rect" | "text" | "step" | "pen" | "highlight" | "redact" | "crop";
+  | "select"
+  | "arrow"
+  | "line"
+  | "rect"
+  | "text"
+  | "step"
+  | "pen"
+  | "highlight"
+  | "redact"
+  | "crop"
+  | "ocr";
 
 export const TOOLS: { id: Tool & IconName; label: string; key: string }[] = [
   { id: "select", label: "Select and move", key: "v" },
@@ -24,6 +34,7 @@ export const TOOLS: { id: Tool & IconName; label: string; key: string }[] = [
   { id: "highlight", label: "Highlight", key: "h" },
   { id: "redact", label: "Hide (blur or pixelate)", key: "b" },
   { id: "crop", label: "Crop", key: "c" },
+  { id: "ocr", label: "Copy text from the picture", key: "x" },
 ];
 
 /** Style for the next annotation; sizes are image pixels. */
@@ -42,6 +53,8 @@ export interface Style extends FontStyle, BubbleStyle {
   end: ArrowHead;
   headSize: number;
   shape: StepShape;
+  /** Tag of the language text is read in; empty for the best guess. */
+  language: string;
   /** Copy pictures with a drop shadow. */
   shadow: boolean;
 }
@@ -61,6 +74,7 @@ export const DEFAULT_STYLE: Style = {
   end: "triangle",
   headSize: 100,
   shape: "circle",
+  language: "",
   shadow: true,
   ...DEFAULT_FONT,
   bubble: "none",
@@ -123,6 +137,10 @@ export function sizeKey(type: string): SizeKey | null {
   if (type === "text" || type === "step" || type === "marker" || type === "redact") return type;
   return ["arrow", "line", "rect", "pen"].includes(type) ? "stroke" : null;
 }
+
+/** The chosen language, unless it is no longer installed. */
+export const textLanguage = (style: Style, languages: { tag: string }[]): string =>
+  (languages.find((l) => l.tag === style.language) ?? languages[0])?.tag ?? "";
 
 export const HEAD_LABELS: Record<ArrowHead, string> = {
   none: "– None",

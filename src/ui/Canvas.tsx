@@ -70,19 +70,21 @@ interface Props {
   onCommit: (change: (doc: Doc) => Doc, mergeKey?: string) => void;
   onStyle: (style: Partial<Style>) => void;
   onDropCapture: (name: string, at: Point) => void;
+  onReadText: (area: Rect) => void;
   onToolDone: () => void;
   onEditNumber: () => void;
 }
 
 export function Canvas(props: Props) {
   const { doc, tool, style, selectedId, lockAspect, onSelect, onCommit } = props;
-  const { onStyle, onDropCapture, onToolDone, onEditNumber } = props;
+  const { onStyle, onDropCapture, onReadText, onToolDone, onEditNumber } = props;
   const hostRef = useRef<HTMLDivElement>(null);
   const [host, setHost] = useState({ width: 0, height: 0 });
   const [view, setView] = useState<View>({ zoom: 1, x: 0, y: 0 });
   /** Object being drawn or reshaped; replaces the committed one until release. */
   const [draft, setDraft] = useState<Annotation | null>(null);
-  const [cropDraft, setCropDraft] = useState<Rect | null>(null);
+  /** Rectangle being drawn by the crop or text tool. */
+  const [areaDraft, setAreaDraft] = useState<Rect | null>(null);
   const [editing, setEditing] = useState<TextObject | null>(null);
   const [menu, setMenu] = useState<{ id: string; at: Point } | null>(null);
   const [dropping, setDropping] = useState(false);
@@ -259,7 +261,7 @@ export function Canvas(props: Props) {
     }
     if (tool === "redact")
       setDraft({ id, type: "redact", box, look: style.look, size: style.redact });
-    if (tool === "crop") setCropDraft(box);
+    if (tool === "crop" || tool === "ocr") setAreaDraft(box);
   };
 
   const move = (e: Konva.KonvaEventObject<PointerEvent>) => {
@@ -267,7 +269,7 @@ export function Canvas(props: Props) {
     const stage = e.target.getStage();
     const at = stage && imagePoint(stage);
     if (!from || !at) return;
-    if (tool === "crop") setCropDraft(rectFrom(from, at));
+    if (tool === "crop" || tool === "ocr") setAreaDraft(rectFrom(from, at));
     setDraft((d) => {
       if (!d) return d;
       if (d.type === "arrow" || d.type === "line") {
@@ -287,12 +289,16 @@ export function Canvas(props: Props) {
   const end = () => {
     if (!drawing.current) return;
     drawing.current = null;
-    if (cropDraft) {
-      const crop = cropRect(cropDraft, contentRect(doc));
-      setCropDraft(null);
-      if (crop && crop.width > 2 && crop.height > 2) {
-        onCommit((d) => ({ ...d, crop }));
-        onToolDone();
+    if (areaDraft) {
+      const reading = tool === "ocr";
+      const part = cropRect(areaDraft, reading ? viewRect(doc) : contentRect(doc));
+      setAreaDraft(null);
+      if (part && part.width > 2 && part.height > 2) {
+        if (reading) onReadText(part);
+        else {
+          onCommit((d) => ({ ...d, crop: part }));
+          onToolDone();
+        }
       }
     }
     if (draft && isDrawn(draft, 3 / scale)) {
@@ -449,9 +455,9 @@ export function Canvas(props: Props) {
                 onChange={reshape}
               />
             )}
-            {cropDraft && (
+            {areaDraft && (
               <KonvaRect
-                {...scaled(cropDraft, scale)}
+                {...scaled(areaDraft, scale)}
                 stroke={ACCENT}
                 strokeWidth={2}
                 dash={[6, 4]}
