@@ -1,0 +1,28 @@
+const PATHS = {
+  select: "M5 3l14 8-6 2-3 6z",
+  arrow: "M5 19L18 6M9 6h9v9",
+  line: "M5 19L19 5",
+  rect: "M4 6h16v12H4z",
+  text: "M5 7V5h14v2M12 5v14M9 19h6",
+  step: "M12 3a9 9 0 100 18 9 9 0 000-18M10 9.500l2.500-1.500v8",
+  pen: "M4 20l1-4L16 5l3 3L8 19z",
+  highlight: "M4 20h16M7 15l8-10 4 3-8 9H7z",
+  crop: "M7 2v15h15M2 7h15v15",
+  undo: "M9 7L4 12l5 5M4 12h10a6 6 0 016 6",
+  redo: "M15 7l5 5-5 5M20 12H10a6 6 0 00-6 6",
+  settings: "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4",
+  close: "M6 6l12 12M18 6L6 18",
+  delete: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
+  front: "M4 4h11v11H4zM19 9v10H9",
+  back: "M9 9h11v11H9zM15 5H5v10",
+} as const;
+
+export type IconName = keyof typeof PATHS;
+
+export function Icon({ name }: { name: IconName }) {
+  return (
+    <svg viewBox="0 0 24 24" className="icon" aria-hidden="true">
+      <path d={PATHS[name]} />
+    </svg>
+  );
+}

@@ -1,0 +1,387 @@
+//! One capture from start to finish. All displays are captured first, then
+//! each gets an overlay window showing its frozen frame ("capture-then-select").
+//! The selection is therefore made on the exact pixels that are exported, and
+//! no overlay can end up in the picture.
+
+use std::{
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Mutex,
+    },
+    thread,
+    time::Duration,
+};
+
+use image::{imageops, RgbaImage};
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+
+use crate::{
+    capture::Frame,
+    commands,
+    error::{AppError, AppResult},
+    AppState, MAIN,
+};
+
+const OVERLAY_PREFIX: &str = "overlay-";
+/// Time for the compositor to remove our own window from the screen.
+const HIDE_DELAY: Duration = Duration::from_millis(250);
+
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Mode {
+    Region,
+    Display,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Action {
+    Edit,
+    Copy,
+    Save,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Rect {
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
+}
+
+struct Active {
+    id: u64,
+    frames: Vec<(String, Frame)>,
+    restore_main: bool,
+}
+
+#[derive(Default)]
+pub struct Sessions {
+    next_id: AtomicU64,
+    active: Mutex<Option<Active>>,
+    /// Finished capture waiting for the editor to fetch it.
+    pub latest: Mutex<Option<RgbaImage>>,
+}
+
+impl Sessions {
+    fn is_current(&self, id: u64) -> bool {
+        self.active
+            .lock()
+            .unwrap()
+            .as_ref()
+            .is_some_and(|a| a.id == id)
+    }
+
+    pub fn frame_bytes(&self, label: &str) -> AppResult<Vec<u8>> {
+        let active = self.active.lock().unwrap();
+        active
+            .iter()
+            .flat_map(|a| &a.frames)
+            .find(|(l, _)| l == label)
+            .map(|(_, frame)| crate::output::pack(&frame.image))
+            .ok_or_else(|| AppError::Capture("This capture has ended.".into()))
+    }
+}
+
+/// Start a capture. If one is already running it is cancelled instead, so a
+/// second press of the shortcut always gets the user out.
+pub fn start(app: &AppHandle, mode: Mode, delay: Duration) {
+    let sessions = &app.state::<AppState>().sessions;
+    let id = {
+        let mut active = sessions.active.lock().unwrap();
+        if active.is_some() {
+            drop(active);
+            cancel(app);
+            return;
+        }
+        let id = sessions.next_id.fetch_add(1, Ordering::Relaxed);
+        let restore_main = main_window(app)
+            .is_some_and(|w| w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false));
+        *active = Some(Active {
+            id,
+            frames: Vec::new(),
+            restore_main,
+        });
+        id
+    };
+    let app = app.clone();
+    thread::spawn(move || {
+        if let Err(error) = run(&app, id, mode, delay) {
+            if app.state::<AppState>().sessions.is_current(id) {
+                close(&app);
+                fail(&app, &error);
+            }
+        }
+    });
+}
+
+fn run(app: &AppHandle, id: u64, mode: Mode, delay: Duration) -> AppResult<()> {
+    let state = app.state::<AppState>();
+    state.provider.ensure_permission()?;
+    if let Some(main) = main_window(app) {
+        if main.is_visible().unwrap_or(false) {
+            let _ = main.hide();
+            thread::sleep(HIDE_DELAY);
+        }
+    }
+    thread::sleep(delay);
+    if !state.sessions.is_current(id) {
+        return Ok(());
+    }
+
+    let include_cursor = state.settings.lock().unwrap().include_cursor;
+    let mut frames = state.provider.capture_displays(include_cursor)?;
+    let current = frame_under_cursor(app, &frames);
+
+    if mode == Mode::Display {
+        if !state.sessions.is_current(id) {
+            return Ok(());
+        }
+        close(app);
+        open_in_editor(app, frames.swap_remove(current).image);
+        return Ok(());
+    }
+
+    let displays: Vec<_> = frames.iter().map(|f| f.display.clone()).collect();
+    let labels: Vec<_> = (0..frames.len())
+        .map(|i| format!("{OVERLAY_PREFIX}{id}-{i}"))
+        .collect();
+    {
+        let mut active = state.sessions.active.lock().unwrap();
+        match active.as_mut().filter(|a| a.id == id) {
+            Some(active) => active.frames = labels.iter().cloned().zip(frames).collect(),
+            None => return Ok(()),
+        }
+    }
+    for (label, display) in labels.iter().zip(&displays) {
+        let window = WebviewWindowBuilder::new(app, label, WebviewUrl::App("index.html".into()))
+            .title("Snipix selection")
+            .decorations(false)
+            .shadow(false)
+            .resizable(false)
+            .always_on_top(true)
+            .skip_taskbar(true)
+            .visible(false)
+            .focused(false)
+            .build()
+            .map_err(|e| AppError::Capture(format!("The selection window failed to open: {e}")))?;
+        place(&window, display);
+        if !state.sessions.is_current(id) {
+            let _ = window.destroy();
+            return Ok(());
+        }
+    }
+    Ok(())
+}
+
+fn place(window: &WebviewWindow, display: &crate::capture::Display) {
+    #[cfg(target_os = "macos")]
+    {
+        let _ = window.set_position(tauri::LogicalPosition::new(display.x, display.y));
+        let _ = window.set_size(tauri::LogicalSize::new(display.width, display.height));
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        // Moving to a display with another scale factor makes the OS resize
+        // the window, so the size is applied after the move, and then again.
+        for _ in 0..2 {
+            let _ = window.set_position(tauri::PhysicalPosition::new(display.x, display.y));
+            let _ = window.set_size(tauri::PhysicalSize::new(display.width, display.height));
+        }
+    }
+}
+
+fn frame_under_cursor(app: &AppHandle, frames: &[Frame]) -> usize {
+    app.cursor_position()
+        .ok()
+        .and_then(|p| frames.iter().position(|f| f.display.contains(p.x, p.y)))
+        .or_else(|| frames.iter().position(|f| f.display.primary))
+        .unwrap_or(0)
+}
+
+/// Called by an overlay once its frame is painted, so it never flashes white.
+pub fn overlay_ready(app: &AppHandle, window: &WebviewWindow) {
+    let focus = {
+        let sessions = &app.state::<AppState>().sessions;
+        let active = sessions.active.lock().unwrap();
+        let Some(active) = active.as_ref() else {
+            return;
+        };
+        let Some((_, frame)) = active.frames.iter().find(|(l, _)| l == window.label()) else {
+            return;
+        };
+        #[cfg(target_os = "linux")]
+        if app.state::<AppState>().provider.capabilities().wayland {
+            // Wayland clients cannot position themselves.
+            let _ = window.set_fullscreen(true);
+        }
+        match app.cursor_position() {
+            Ok(p) => frame.display.contains(p.x, p.y),
+            Err(_) => frame.display.primary,
+        }
+    };
+    let _ = window.show();
+    if focus || app.webview_windows().len() == 2 {
+        let _ = window.set_focus();
+    }
+}
+
+pub fn finish(app: &AppHandle, label: &str, rect: Rect, action: Action) -> AppResult<()> {
+    let image = {
+        let sessions = &app.state::<AppState>().sessions;
+        let active = sessions.active.lock().unwrap();
+        let frame = active
+            .iter()
+            .flat_map(|a| &a.frames)
+            .find(|(l, _)| l == label)
+            .map(|(_, f)| f)
+            .ok_or_else(|| AppError::Capture("This capture has ended.".into()))?;
+        crop(&frame.image, rect)?
+    };
+    let restore_main = close(app);
+
+    let state = app.state::<AppState>();
+    let done = match action {
+        Action::Edit => {
+            open_in_editor(app, image);
+            return Ok(());
+        }
+        Action::Copy => state.clipboard.write(&image).map(|()| true),
+        Action::Save => commands::save_with_dialog(app, &image).map(|path| path.is_some()),
+    };
+    match done {
+        Ok(true) => {
+            if restore_main {
+                show_main(app);
+            }
+        }
+        // Never throw a capture away because saving was cancelled or failed.
+        Ok(false) => open_in_editor(app, image),
+        Err(error) => {
+            open_in_editor(app, image);
+            fail(app, &error);
+        }
+    }
+    Ok(())
+}
+
+pub fn cancel(app: &AppHandle) {
+    if close(app) {
+        show_main(app);
+    }
+}
+
+/// End the session. Returns whether the main window was visible before it.
+fn close(app: &AppHandle) -> bool {
+    let ended = app
+        .state::<AppState>()
+        .sessions
+        .active
+        .lock()
+        .unwrap()
+        .take();
+    for (label, window) in app.webview_windows() {
+        if label.starts_with(OVERLAY_PREFIX) {
+            let _ = window.destroy();
+        }
+    }
+    ended.is_some_and(|a| a.restore_main)
+}
+
+fn open_in_editor(app: &AppHandle, image: RgbaImage) {
+    *app.state::<AppState>().sessions.latest.lock().unwrap() = Some(image);
+    show_main(app);
+    let _ = app.emit_to(MAIN, "capture-ready", ());
+}
+
+fn fail(app: &AppHandle, error: &AppError) {
+    show_main(app);
+    let _ = app.emit_to(MAIN, "app-error", error);
+}
+
+fn main_window(app: &AppHandle) -> Option<WebviewWindow> {
+    app.get_webview_window(MAIN)
+}
+
+pub fn show_main(app: &AppHandle) {
+    if let Some(window) = main_window(app) {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+pub fn crop(image: &RgbaImage, rect: Rect) -> AppResult<RgbaImage> {
+    let fits = |start: u32, length: u32, limit: u32| {
+        length > 0 && start.checked_add(length).is_some_and(|end| end <= limit)
+    };
+    if !fits(rect.x, rect.width, image.width()) || !fits(rect.y, rect.height, image.height()) {
+        return Err(AppError::Invalid(
+            "The selection is outside the display.".into(),
+        ));
+    }
+    Ok(imageops::crop_imm(image, rect.x, rect.y, rect.width, rect.height).to_image())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::capture::Display;
+
+    #[test]
+    fn crop_keeps_exact_pixel_offsets() {
+        let image = RgbaImage::from_fn(20, 10, |x, y| image::Rgba([x as u8, y as u8, 0, 255]));
+        let out = crop(
+            &image,
+            Rect {
+                x: 7,
+                y: 3,
+                width: 13,
+                height: 7,
+            },
+        )
+        .unwrap();
+        assert_eq!(out.dimensions(), (13, 7));
+        assert_eq!(out.get_pixel(0, 0).0, [7, 3, 0, 255]);
+        assert_eq!(out.get_pixel(12, 6).0, [19, 9, 0, 255]);
+    }
+
+    #[test]
+    fn crop_rejects_out_of_bounds() {
+        let image = RgbaImage::new(20, 10);
+        for (x, y, width, height) in [
+            (0, 0, 21, 1),
+            (20, 0, 1, 1),
+            (0, 0, 0, 1),
+            (u32::MAX, 0, 2, 1),
+        ] {
+            assert!(crop(
+                &image,
+                Rect {
+                    x,
+                    y,
+                    width,
+                    height
+                }
+            )
+            .is_err());
+        }
+    }
+
+    #[test]
+    fn display_lookup_handles_negative_origins() {
+        let left = Display {
+            name: String::new(),
+            x: -1920,
+            y: -200,
+            width: 1920,
+            height: 1080,
+            scale: 1.0,
+            primary: false,
+        };
+        assert!(left.contains(-1920.0, -200.0));
+        assert!(left.contains(-1.0, 0.0));
+        assert!(!left.contains(0.0, 0.0));
+    }
+}

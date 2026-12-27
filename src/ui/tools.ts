@@ -1,0 +1,57 @@
+import type { ArrowHead, StepShape } from "../core/types";
+import type { IconName } from "./Icon";
+
+export type Tool =
+  "select" | "arrow" | "line" | "rect" | "text" | "step" | "pen" | "highlight" | "crop";
+
+export const TOOLS: { id: Tool & IconName; label: string; key: string }[] = [
+  { id: "select", label: "Select and move", key: "v" },
+  { id: "arrow", label: "Arrow", key: "a" },
+  { id: "line", label: "Line", key: "l" },
+  { id: "rect", label: "Box", key: "r" },
+  { id: "text", label: "Text", key: "t" },
+  { id: "step", label: "Numbered step", key: "n" },
+  { id: "pen", label: "Pen", key: "p" },
+  { id: "highlight", label: "Highlight", key: "h" },
+  { id: "crop", label: "Crop", key: "c" },
+];
+
+/** Style for the next annotation; sizes are image pixels. */
+export interface Style {
+  color: string;
+  stroke: number;
+  text: number;
+  step: number;
+  highlight: string;
+  head: ArrowHead;
+  shape: StepShape;
+}
+
+export const DEFAULT_STYLE: Style = {
+  color: "#e5342b",
+  stroke: 6,
+  text: 32,
+  step: 24,
+  highlight: "#ffe14d",
+  head: "filled",
+  shape: "circle",
+};
+
+export const COLORS = [
+  "#e5342b",
+  "#ff8a1f",
+  "#ffe14d",
+  "#2fa84f",
+  "#1f7ae0",
+  "#8b3fd1",
+  "#1a1a1a",
+  "#ffffff",
+];
+
+export const SIZE_LIMITS = { stroke: [1, 60], text: [8, 300], step: [8, 200] } as const;
+export type SizeKey = keyof typeof SIZE_LIMITS;
+
+export function sizeKey(type: string): SizeKey | null {
+  if (type === "text" || type === "step") return type;
+  return ["arrow", "line", "rect", "pen"].includes(type) ? "stroke" : null;
+}

@@ -1,0 +1,167 @@
+import { describe, expect, test } from "bun:test";
+import {
+  addObject,
+  addStep,
+  createDoc,
+  moveObject,
+  placeImage,
+  removeObject,
+  reorder,
+  setSequenceStart,
+  setStepNumber,
+  startSequence,
+} from "../src/core/doc";
+import { cropRect, resizeBox, snapAngle } from "../src/core/geometry";
+import type { Doc } from "../src/core/types";
+import { emptyWorkspace, imagesOf, isUnsaved, workspaceReducer } from "../src/core/workspace";
+
+const base = createDoc("base", 400, 300);
+const step = (doc: Doc, id: string) =>
+  addStep(doc, { id, at: { x: 0, y: 0 }, color: "#ff0000", size: 10, shape: "circle" });
+const numbers = (doc: Doc) =>
+  Object.fromEntries(doc.objects.flatMap((o) => (o.type === "step" ? [[o.id, o.n]] : [])));
+const three = ["a", "b", "c"].reduce(step, base);
+
+describe("numbered steps", () => {
+  test("count up in placement order", () => {
+    expect(numbers(three)).toEqual({ a: 1, b: 2, c: 3 });
+  });
+  test("deleting closes the gap", () => {
+    const doc = removeObject(three, "a");
+    expect(numbers(doc)).toEqual({ b: 1, c: 2 });
+    expect(numbers(step(doc, "d"))).toEqual({ b: 1, c: 2, d: 3 });
+  });
+  test("changing a number shifts the others", () => {
+    expect(numbers(setStepNumber(three, "c", 1))).toEqual({ c: 1, a: 2, b: 3 });
+    expect(numbers(setStepNumber(three, "a", 99))).toEqual({ b: 1, c: 2, a: 3 });
+  });
+  test("layer order does not affect numbers", () => {
+    const doc = removeObject(reorder(three, "c", "back"), "a");
+    expect(numbers(doc)).toEqual({ b: 1, c: 2 });
+  });
+  test("custom start and new sequence", () => {
+    const doc = setSequenceStart(three, 0, 5);
+    expect(numbers(doc)).toEqual({ a: 5, b: 6, c: 7 });
+    const next = step(startSequence(doc), "d");
+    expect(numbers(next)).toEqual({ a: 5, b: 6, c: 7, d: 1 });
+    expect(numbers(removeObject(next, "a"))).toEqual({ b: 5, c: 6, d: 1 });
+    expect(startSequence(base)).toBe(base);
+  });
+});
+
+describe("layers and geometry", () => {
+  const image = placeImage(base, "big", { width: 1600, height: 800 });
+
+  test("large images are fitted, small ones keep their size", () => {
+    expect(image.box).toEqual({ x: 40, y: 70, width: 320, height: 160 });
+    expect(placeImage(base, "s", { width: 20, height: 10 }).box).toEqual({
+      x: 190,
+      y: 145,
+      width: 20,
+      height: 10,
+    });
+  });
+  test("reordering", () => {
+    const doc = addObject(three, image);
+    const ids = (d: Doc) => d.objects.map((o) => o.id);
+    expect(ids(reorder(doc, image.id, "back"))).toEqual([image.id, "a", "b", "c"]);
+    expect(ids(reorder(doc, image.id, "backward"))).toEqual(["a", "b", image.id, "c"]);
+    expect(reorder(doc, image.id, "forward")).toBe(doc);
+  });
+  test("resizing keeps the opposite corner and optionally the aspect ratio", () => {
+    const box = { x: 10, y: 10, width: 100, height: 50 };
+    expect(resizeBox(box, "se", { x: 210, y: 20 }, true)).toEqual({
+      x: 10,
+      y: 10,
+      width: 200,
+      height: 100,
+    });
+    expect(resizeBox(box, "nw", { x: 0, y: 40 }, false)).toEqual({
+      x: 0,
+      y: 40,
+      width: 110,
+      height: 20,
+    });
+  });
+  test("dragging a corner across the anchor flips the box", () => {
+    const box = { x: 100, y: 100, width: 50, height: 50 };
+    expect(resizeBox(box, "se", { x: 80, y: 70 }, false)).toEqual({
+      x: 80,
+      y: 70,
+      width: 20,
+      height: 30,
+    });
+  });
+  test("moving an arrow moves both endpoints", () => {
+    const doc = addObject(base, {
+      id: "x",
+      type: "arrow",
+      a: { x: 1, y: 2 },
+      b: { x: 30, y: 40 },
+      color: "#000000",
+      size: 4,
+      head: "filled",
+    });
+    expect(moveObject(doc, "x", 5, -2).objects[0]).toMatchObject({
+      a: { x: 6, y: 0 },
+      b: { x: 35, y: 38 },
+    });
+  });
+  test("angle snapping", () => {
+    const p = snapAngle({ x: 0, y: 0 }, { x: 100, y: 8 });
+    expect(p.y).toBeCloseTo(0);
+    expect(p.x).toBeCloseTo(Math.hypot(100, 8));
+  });
+  test("crop is whole pixels inside the image", () => {
+    expect(cropRect({ x: -5.2, y: 10.4, width: 1000, height: 20.2 }, 400, 300)).toEqual({
+      x: 0,
+      y: 10,
+      width: 400,
+      height: 21,
+    });
+    expect(cropRect({ x: 500, y: 0, width: 10, height: 10 }, 400, 300)).toBeNull();
+  });
+});
+
+describe("undo history", () => {
+  const open = workspaceReducer(emptyWorkspace, { type: "open", id: "t", name: "t", doc: base });
+  const commit = (state: typeof open, id: string, mergeKey?: string) =>
+    workspaceReducer(state, { type: "commit", id: "t", change: (d) => step(d, id), mergeKey });
+
+  test("undo and redo restore exact versions", () => {
+    const two = commit(commit(open, "a"), "b");
+    const undone = workspaceReducer(two, { type: "undo" });
+    expect(numbers(undone.tabs[0]!.doc)).toEqual({ a: 1 });
+    const redone = workspaceReducer(undone, { type: "redo" });
+    expect(redone.tabs[0]!.doc).toBe(two.tabs[0]!.doc);
+    expect(commit(undone, "c").tabs[0]!.future).toEqual([]);
+  });
+  test("merged commits are one step until settled", () => {
+    let state = commit(commit(open, "a", "k"), "b", "k");
+    expect(state.tabs[0]!.past).toHaveLength(1);
+    state = commit(workspaceReducer(state, { type: "settle" }), "c", "k");
+    expect(state.tabs[0]!.past).toHaveLength(2);
+  });
+  test("saved state follows undo", () => {
+    const doc = open.tabs[0]!.doc;
+    const saved = workspaceReducer(open, { type: "saved", id: "t", doc });
+    expect(isUnsaved(saved.tabs[0]!)).toBe(false);
+    const changed = commit(saved, "a");
+    expect(isUnsaved(changed.tabs[0]!)).toBe(true);
+    expect(isUnsaved(workspaceReducer(changed, { type: "undo" }).tabs[0]!)).toBe(false);
+  });
+  test("images used only by undone versions are kept", () => {
+    const inserted = workspaceReducer(open, {
+      type: "commit",
+      id: "t",
+      change: (d) => addObject(d, placeImage(d, "extra", { width: 5, height: 5 })),
+    });
+    const undone = workspaceReducer(inserted, { type: "undo" });
+    expect([...imagesOf(undone.tabs[0]!)].sort()).toEqual(["base", "extra"]);
+  });
+  test("closing activates a neighbor", () => {
+    const two = workspaceReducer(open, { type: "open", id: "u", name: "u", doc: base });
+    expect(workspaceReducer(two, { type: "close", id: "u" }).activeId).toBe("t");
+    expect(workspaceReducer(open, { type: "close", id: "t" }).activeId).toBeNull();
+  });
+});

@@ -1,0 +1,592 @@
+import type Konva from "konva";
+import {
+  type PointerEvent as ReactPointerEvent,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { Circle, Group, Rect as KonvaRect, Layer, Shape, Stage } from "react-konva";
+import {
+  addObject,
+  addStep,
+  findObject,
+  moveObject,
+  newId,
+  removeObject,
+  updateObject,
+  viewRect,
+} from "../core/doc";
+import {
+  CORNERS,
+  clamp,
+  cornerPoint,
+  cropRect,
+  distance,
+  rectFrom,
+  resizeBox,
+  snapAngle,
+} from "../core/geometry";
+import { type Context, drawObject, LINE_HEIGHT, textBox, textFont } from "../core/render";
+import type { Annotation, Doc, Point, Rect, TextObject } from "../core/types";
+import { createCanvas, images } from "../platform/images";
+import type { Style, Tool } from "./tools";
+
+const MARGIN = 32;
+const ACCENT = "#1597a5";
+const [, measure] = createCanvas(1, 1);
+
+interface View {
+  /** Physical screen pixels per image pixel, so 1 is always pixel-exact. */
+  zoom: number;
+  x: number;
+  y: number;
+}
+
+interface Props {
+  doc: Doc;
+  tool: Tool;
+  style: Style;
+  selectedId: string | null;
+  lockAspect: boolean;
+  onSelect: (id: string | null) => void;
+  onCommit: (change: (doc: Doc) => Doc) => void;
+  onToolDone: () => void;
+}
+
+export function Canvas(props: Props) {
+  const { doc, tool, style, selectedId, lockAspect, onSelect, onCommit, onToolDone } = props;
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [host, setHost] = useState({ width: 0, height: 0 });
+  const [view, setView] = useState<View>({ zoom: 1, x: 0, y: 0 });
+  /** Object being drawn or reshaped; replaces the committed one until release. */
+  const [draft, setDraft] = useState<Annotation | null>(null);
+  const [cropDraft, setCropDraft] = useState<Rect | null>(null);
+  const [editing, setEditing] = useState<TextObject | null>(null);
+  const drawing = useRef<Point | null>(null);
+
+  const area = viewRect(doc);
+  const scale = view.zoom / devicePixelRatio;
+
+  useLayoutEffect(() => {
+    const element = hostRef.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() =>
+      setHost({ width: element.clientWidth, height: element.clientHeight }),
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  const fit = useCallback(() => {
+    if (!host.width) return;
+    const ratio = devicePixelRatio;
+    const zoom = Math.min(
+      1,
+      ((host.width - MARGIN * 2) * ratio) / area.width,
+      ((host.height - MARGIN * 2) * ratio) / area.height,
+    );
+    setView(centered(Math.max(0.02, zoom), area, host));
+  }, [host, area.width, area.height]);
+  useEffect(fit, [fit]);
+
+  const zoomTo = useCallback(
+    (zoom: number, at?: Point) => {
+      const next = clamp(zoom, 0.02, 16);
+      setView((v) => {
+        if (!at) return centered(next, area, host);
+        const factor = next / v.zoom;
+        return { zoom: next, x: at.x - (at.x - v.x) * factor, y: at.y - (at.y - v.y) * factor };
+      });
+    },
+    [area.width, area.height, host],
+  );
+
+  useEffect(() => {
+    const element = hostRef.current;
+    if (!element) return;
+    // React registers wheel listeners as passive, which cannot stop page zoom.
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      if (e.ctrlKey || e.metaKey) {
+        const box = element.getBoundingClientRect();
+        const at = { x: e.clientX - box.left, y: e.clientY - box.top };
+        zoomTo(view.zoom * Math.exp(-e.deltaY / 400), at);
+      } else {
+        const [dx, dy] = e.shiftKey ? [e.deltaY, 0] : [e.deltaX, e.deltaY];
+        setView((v) => ({ ...v, x: v.x - dx, y: v.y - dy }));
+      }
+    };
+    element.addEventListener("wheel", onWheel, { passive: false });
+    return () => element.removeEventListener("wheel", onWheel);
+  }, [view.zoom, zoomTo]);
+
+  const pan = (e: ReactPointerEvent) => {
+    if (e.button !== 1) return;
+    e.preventDefault();
+    const start = { x: e.clientX - view.x, y: e.clientY - view.y };
+    const move = (m: PointerEvent) =>
+      setView((v) => ({ ...v, x: m.clientX - start.x, y: m.clientY - start.y }));
+    const stop = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", stop);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", stop);
+  };
+
+  const imagePoint = (stage: Konva.Stage): Point | null => {
+    const p = stage.getPointerPosition();
+    return p && { x: (p.x - view.x) / scale + area.x, y: (p.y - view.y) / scale + area.y };
+  };
+
+  const start = (e: Konva.KonvaEventObject<PointerEvent>) => {
+    const at = e.target.getStage() && imagePoint(e.target.getStage() as Konva.Stage);
+    if (e.evt.button !== 0 || !at) return;
+    if (editing) return; // the text box commits itself when it loses focus
+    if (tool === "select") {
+      if (!e.target.id()) onSelect(null);
+      return;
+    }
+    const id = newId();
+    const { color, stroke: size } = style;
+    if (tool === "step") {
+      onCommit((d) => addStep(d, { id, at, color, size: style.step, shape: style.shape }));
+      onSelect(id);
+      return;
+    }
+    if (tool === "text") {
+      e.evt.preventDefault(); // keep the focus for the text box
+      const top = { x: at.x, y: at.y - (style.text * LINE_HEIGHT) / 2 };
+      setEditing({ id, type: "text", at: top, text: "", color, size: style.text });
+      return;
+    }
+    drawing.current = at;
+    onSelect(null);
+    const box = { ...at, width: 0, height: 0 };
+    if (tool === "arrow")
+      setDraft({ id, type: "arrow", a: at, b: at, color, size, head: style.head });
+    if (tool === "line") setDraft({ id, type: "line", a: at, b: at, color, size });
+    if (tool === "pen") setDraft({ id, type: "pen", points: [at], color, size });
+    if (tool === "rect") setDraft({ id, type: "rect", box, color, size });
+    if (tool === "highlight") setDraft({ id, type: "highlight", box, color: style.highlight });
+    if (tool === "crop") setCropDraft(box);
+  };
+
+  const move = (e: Konva.KonvaEventObject<PointerEvent>) => {
+    const from = drawing.current;
+    const stage = e.target.getStage();
+    const at = stage && imagePoint(stage);
+    if (!from || !at) return;
+    if (tool === "crop") setCropDraft(rectFrom(from, at));
+    setDraft((d) => {
+      if (!d) return d;
+      if (d.type === "arrow" || d.type === "line") {
+        return { ...d, b: e.evt.shiftKey ? snapAngle(from, at) : at };
+      }
+      if (d.type === "pen") return { ...d, points: [...d.points, at] };
+      if (d.type === "rect" || d.type === "highlight") return { ...d, box: rectFrom(from, at) };
+      return d;
+    });
+  };
+
+  const end = () => {
+    if (!drawing.current) return;
+    drawing.current = null;
+    if (cropDraft) {
+      const crop = cropRect(cropDraft, doc.width, doc.height);
+      setCropDraft(null);
+      if (crop && crop.width > 2 && crop.height > 2) {
+        onCommit((d) => ({ ...d, crop }));
+        onToolDone();
+      }
+    }
+    if (draft && isDrawn(draft, 3 / scale)) {
+      onCommit((d) => addObject(d, draft));
+      onSelect(draft.id);
+    }
+    setDraft(null);
+  };
+
+  const finishText = (text: string) => {
+    if (!editing) return;
+    const { id } = editing;
+    const next = { ...editing, text: text.trimEnd() };
+    const existing = findObject(doc, id);
+    setEditing(null);
+    if (!next.text) {
+      if (existing) onCommit((d) => removeObject(d, id));
+      return;
+    }
+    if (existing?.type === "text" && existing.text === next.text) return;
+    onCommit((d) => (existing ? updateObject(d, id, () => next) : addObject(d, next)));
+    onSelect(id);
+  };
+
+  const shown = doc.objects
+    .map((o) => (draft?.id === o.id ? draft : o))
+    .filter((o) => o.id !== editing?.id);
+  if (draft && !findObject(doc, draft.id)) shown.push(draft);
+  const selected = shown.find((o) => o.id === selectedId);
+
+  const reshape = (next: Annotation, done: boolean) => {
+    setDraft(done ? null : next);
+    if (done) onCommit((d) => updateObject(d, next.id, () => next));
+  };
+
+  // Aligned to device pixels, so 100% zoom shows the image unfiltered.
+  const snap = (v: number) => Math.round(v * devicePixelRatio) / devicePixelRatio;
+  const origin = { x: snap(view.x), y: snap(view.y) };
+
+  return (
+    <div
+      ref={hostRef}
+      className={`canvas ${tool === "select" ? "" : "drawing"}`}
+      onPointerDown={pan}
+    >
+      <Stage
+        width={host.width}
+        height={host.height}
+        onPointerDown={start}
+        onPointerMove={move}
+        onPointerUp={end}
+      >
+        <Layer>
+          <Group
+            x={origin.x}
+            y={origin.y}
+            scaleX={scale}
+            scaleY={scale}
+            clip={{ x: 0, y: 0, width: area.width, height: area.height }}
+          >
+            <Group x={-area.x} y={-area.y}>
+              <Shape
+                listening={false}
+                sceneFunc={(context) => {
+                  const ctx = native(context);
+                  const base = images.get(doc.imageId);
+                  ctx.imageSmoothingEnabled = view.zoom < 1;
+                  ctx.imageSmoothingQuality = "high";
+                  if (base) ctx.drawImage(base, 0, 0);
+                }}
+              />
+              {shown.map((object) => (
+                <AnnotationShape
+                  key={object.id}
+                  object={object}
+                  interactive={tool === "select"}
+                  scale={scale}
+                  onSelect={() => onSelect(object.id)}
+                  onMove={(dx, dy) => onCommit((d) => moveObject(d, object.id, dx, dy))}
+                  onEdit={() => object.type === "text" && setEditing(object)}
+                />
+              ))}
+            </Group>
+          </Group>
+        </Layer>
+        <Layer>
+          <Group x={origin.x - area.x * scale} y={origin.y - area.y * scale}>
+            {selected && !drawing.current && !editing && (
+              <Handles
+                object={selected}
+                scale={scale}
+                keepAspect={selected.type === "image" && lockAspect}
+                onChange={reshape}
+              />
+            )}
+            {cropDraft && (
+              <KonvaRect
+                {...scaled(cropDraft, scale)}
+                stroke={ACCENT}
+                strokeWidth={2}
+                dash={[6, 4]}
+                listening={false}
+              />
+            )}
+          </Group>
+        </Layer>
+      </Stage>
+      {editing && (
+        <TextEditor
+          object={editing}
+          scale={scale}
+          left={origin.x + (editing.at.x - area.x) * scale}
+          top={origin.y + (editing.at.y - area.y) * scale}
+          onDone={finishText}
+        />
+      )}
+      <div className="zoom">
+        <button type="button" onClick={() => zoomTo(view.zoom / 1.25)} aria-label="Zoom out">
+          −
+        </button>
+        <button type="button" onClick={() => zoomTo(1)} title="Actual pixels">
+          {Math.round(view.zoom * 100)}%
+        </button>
+        <button type="button" onClick={() => zoomTo(view.zoom * 1.25)} aria-label="Zoom in">
+          +
+        </button>
+        <button type="button" onClick={fit}>
+          Fit
+        </button>
+        <span className="numbers">
+          {area.width} × {area.height} px
+        </span>
+      </div>
+    </div>
+  );
+}
+
+const native = (context: Konva.Context) => context._context as Context;
+
+const scaled = (r: Rect, by: number): Rect => ({
+  x: r.x * by,
+  y: r.y * by,
+  width: r.width * by,
+  height: r.height * by,
+});
+
+function centered(zoom: number, area: Rect, host: { width: number; height: number }): View {
+  const scale = zoom / devicePixelRatio;
+  return {
+    zoom,
+    x: (host.width - area.width * scale) / 2,
+    y: (host.height - area.height * scale) / 2,
+  };
+}
+
+function isDrawn(object: Annotation, minimum: number): boolean {
+  if (object.type === "arrow" || object.type === "line") {
+    return distance(object.a, object.b) >= minimum;
+  }
+  if (object.type === "rect" || object.type === "highlight") {
+    return object.box.width >= minimum && object.box.height >= minimum;
+  }
+  return true;
+}
+
+function boundsOf(object: Annotation): Rect | null {
+  switch (object.type) {
+    case "text":
+      return textBox(measure, object);
+    case "step":
+      return {
+        x: object.at.x - object.size,
+        y: object.at.y - object.size,
+        width: object.size * 2,
+        height: object.size * 2,
+      };
+    case "pen": {
+      const xs = object.points.map((p) => p.x);
+      const ys = object.points.map((p) => p.y);
+      return rectFrom(
+        { x: Math.min(...xs), y: Math.min(...ys) },
+        { x: Math.max(...xs), y: Math.max(...ys) },
+      );
+    }
+    case "rect":
+    case "highlight":
+    case "image":
+      return object.box;
+    default:
+      return null;
+  }
+}
+
+function AnnotationShape(props: {
+  object: Annotation;
+  interactive: boolean;
+  scale: number;
+  onSelect: () => void;
+  onMove: (dx: number, dy: number) => void;
+  onEdit: () => void;
+}) {
+  const { object, interactive, scale, onSelect, onMove, onEdit } = props;
+  return (
+    <Shape
+      id={object.id}
+      listening={interactive}
+      draggable={interactive}
+      stroke="#000"
+      fill="#000"
+      // At least 14 screen pixels wide, so thin strokes are easy to grab.
+      hitStrokeWidth={Math.max("size" in object ? object.size : 0, 14 / scale)}
+      sceneFunc={(context) => drawObject(native(context), object, images)}
+      hitFunc={(context, shape) => {
+        context.beginPath();
+        const box = boundsOf(object);
+        if (object.type === "arrow" || object.type === "line") {
+          context.moveTo(object.a.x, object.a.y);
+          context.lineTo(object.b.x, object.b.y);
+          context.strokeShape(shape);
+        } else if (object.type === "pen") {
+          for (const p of object.points) context.lineTo(p.x, p.y);
+          context.strokeShape(shape);
+        } else if (box) {
+          context.rect(box.x, box.y, box.width, box.height);
+          // Only the outline of a box catches clicks; what is inside stays reachable.
+          if (object.type === "rect") context.strokeShape(shape);
+          else context.fillShape(shape);
+        }
+      }}
+      onPointerDown={(e) => e.evt.button === 0 && onSelect()}
+      onDblClick={onEdit}
+      onDragStart={onSelect}
+      onDragEnd={(e) => {
+        const { x, y } = e.target.position();
+        // The offset moves into the object itself.
+        e.target.position({ x: 0, y: 0 });
+        onMove(x, y);
+      }}
+      onMouseEnter={(e) => setCursor(e, "move")}
+      onMouseLeave={(e) => setCursor(e, "")}
+    />
+  );
+}
+
+function setCursor(e: Konva.KonvaEventObject<MouseEvent>, cursor: string) {
+  const container = e.target.getStage()?.container();
+  if (container) container.style.cursor = cursor;
+}
+
+function Handles(props: {
+  object: Annotation;
+  scale: number;
+  keepAspect: boolean;
+  onChange: (object: Annotation, done: boolean) => void;
+}) {
+  const { object, scale, keepAspect, onChange } = props;
+
+  const handle = (
+    key: string,
+    at: Point,
+    cursor: string,
+    reshape: (to: Point, shift: boolean) => Annotation,
+  ) => {
+    const update = (e: Konva.KonvaEventObject<DragEvent>, done: boolean) => {
+      const to = { x: e.target.x() / scale, y: e.target.y() / scale };
+      onChange(reshape(to, e.evt.shiftKey), done);
+    };
+    return (
+      <Circle
+        key={key}
+        id={`handle-${key}`}
+        x={at.x * scale}
+        y={at.y * scale}
+        radius={6}
+        fill="#fff"
+        stroke={ACCENT}
+        strokeWidth={2}
+        hitStrokeWidth={14}
+        draggable
+        onPointerDown={(e) => {
+          e.cancelBubble = true;
+        }}
+        onDragMove={(e) => update(e, false)}
+        onDragEnd={(e) => update(e, true)}
+        onMouseEnter={(e) => setCursor(e, cursor)}
+        onMouseLeave={(e) => setCursor(e, "")}
+      />
+    );
+  };
+
+  if (object.type === "arrow" || object.type === "line") {
+    return (["a", "b"] as const).map((end) =>
+      handle(end, object[end], "crosshair", (to, shift) => {
+        const fixed = object[end === "a" ? "b" : "a"];
+        return { ...object, [end]: shift ? snapAngle(fixed, to) : to };
+      }),
+    );
+  }
+
+  const box = boundsOf(object);
+  if (!box) return null;
+  const outline = (
+    <KonvaRect {...scaled(box, scale)} stroke={ACCENT} strokeWidth={1} listening={false} />
+  );
+  if (!("box" in object)) return outline;
+  return (
+    <>
+      {outline}
+      <CornerHandles box={object.box}>
+        {(corner, startBox) =>
+          handle(
+            corner,
+            cornerPoint(object.box, corner),
+            corner === "nw" || corner === "se" ? "nwse-resize" : "nesw-resize",
+            (to, shift) => ({
+              ...object,
+              box: resizeBox(startBox(), corner, to, keepAspect !== shift),
+            }),
+          )
+        }
+      </CornerHandles>
+    </>
+  );
+}
+
+/**
+ * Remembers the box from before the drag. Resizing always starts from it, so
+ * rounding and flipping do not add up while the pointer moves.
+ */
+function CornerHandles(props: {
+  box: Rect;
+  children: (corner: (typeof CORNERS)[number], startBox: () => Rect) => React.ReactNode;
+}) {
+  const start = useRef<Rect | null>(null);
+  return (
+    <Group
+      onDragStart={() => {
+        start.current = props.box;
+      }}
+      onDragEnd={() => {
+        start.current = null;
+      }}
+    >
+      {CORNERS.map((corner) => props.children(corner, () => start.current ?? props.box))}
+    </Group>
+  );
+}
+
+function TextEditor(props: {
+  object: TextObject;
+  scale: number;
+  left: number;
+  top: number;
+  onDone: (text: string) => void;
+}) {
+  const { object, scale, left, top, onDone } = props;
+  const [text, setText] = useState(object.text);
+  const box = textBox(measure, { ...object, text: `${text}M` });
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    ref.current?.focus();
+    ref.current?.select();
+  }, []);
+  return (
+    <textarea
+      ref={ref}
+      className="text-editor"
+      aria-label="Annotation text"
+      value={text}
+      spellCheck={false}
+      style={{
+        left,
+        top,
+        width: box.width * scale + 4,
+        height: box.height * scale + 4,
+        color: object.color,
+        font: textFont(object.size * scale),
+        lineHeight: LINE_HEIGHT,
+      }}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={() => onDone(text)}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === "Escape" || (e.key === "Enter" && (e.ctrlKey || e.metaKey))) {
+          e.currentTarget.blur();
+        }
+      }}
+    />
+  );
+}

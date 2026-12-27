@@ -1,0 +1,561 @@
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import {
+  addObject,
+  createDoc,
+  moveObject,
+  newId,
+  placeImage,
+  removeObject,
+  reorder,
+  viewRect,
+} from "../core/doc";
+import { type ImageSource, renderDoc } from "../core/render";
+import type { Doc } from "../core/types";
+import { emptyWorkspace, imagesOf, isUnsaved, type Tab, workspaceReducer } from "../core/workspace";
+import {
+  api,
+  type Capabilities,
+  type CaptureMode,
+  errorMessage,
+  on,
+  type Settings,
+} from "../platform/api";
+import { createCanvas, fromFile, fromPixels, images, type Pixels } from "../platform/images";
+import { Canvas } from "./Canvas";
+import { Dialog } from "./Dialog";
+import { Icon } from "./Icon";
+import { Properties } from "./Properties";
+import { SettingsDialog } from "./SettingsDialog";
+import { displayShortcut } from "./shortcut";
+import { DEFAULT_STYLE, type Style, TOOLS, type Tool } from "./tools";
+
+type Notice = { text: string; error?: boolean };
+
+function exportDoc(doc: Doc): [HTMLCanvasElement, () => Pixels] {
+  const { width, height } = viewRect(doc);
+  const [canvas, ctx] = createCanvas(width, height);
+  renderDoc(ctx, doc, images);
+  return [canvas, () => ctx.getImageData(0, 0, width, height)];
+}
+
+export function App() {
+  const [workspace, dispatch] = useReducer(workspaceReducer, emptyWorkspace);
+  const [tool, setTool] = useState<Tool>("arrow");
+  const [style, setStyle] = useState<Style>(DEFAULT_STYLE);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [lockAspect, setLockAspect] = useState(true);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [pending, setPending] = useState<ImageSource[]>([]);
+  const [closing, setClosing] = useState<Tab | null>(null);
+  const [quitting, setQuitting] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [capabilities, setCapabilities] = useState<Capabilities | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const counter = useRef(0);
+
+  const tab = workspace.tabs.find((t) => t.id === workspace.activeId);
+  const doc = tab?.doc;
+  const selected = doc?.objects.find((o) => o.id === selectedId);
+  const hasTab = useRef(false);
+  hasTab.current = tab !== undefined;
+
+  const attempt = useCallback(async (run: () => Promise<unknown>) => {
+    try {
+      await run();
+    } catch (e) {
+      setNotice({ text: errorMessage(e), error: true });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!notice || notice.error) return;
+    const timer = setTimeout(() => setNotice(null), 4000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  const openImage = useCallback((image: ImageSource, name?: string) => {
+    const imageId = newId();
+    images.set(imageId, image);
+    counter.current += 1;
+    dispatch({
+      type: "open",
+      id: newId(),
+      name: name ?? `Capture ${counter.current}`,
+      doc: createDoc(imageId, image.width, image.height),
+    });
+    setSelectedId(null);
+  }, []);
+
+  const insertImage = useCallback(
+    (image: ImageSource) => {
+      if (!tab) return openImage(image);
+      const imageId = newId();
+      images.set(imageId, image);
+      const layer = placeImage(tab.doc, imageId, image);
+      dispatch({ type: "commit", id: tab.id, change: (d) => addObject(d, layer) });
+      setTool("select");
+      setSelectedId(layer.id);
+    },
+    [tab, openImage],
+  );
+
+  const commit = useCallback(
+    (change: (doc: Doc) => Doc, mergeKey?: string) => {
+      if (tab) dispatch({ type: "commit", id: tab.id, change, mergeKey });
+    },
+    [tab],
+  );
+
+  const receiveCapture = useCallback(async () => {
+    const pixels = await api.takeCapture();
+    if (!pixels) return;
+    const image = fromPixels(pixels);
+    if (hasTab.current) setPending((p) => [...p, image]);
+    else openImage(image);
+  }, [openImage]);
+
+  useEffect(() => {
+    void attempt(async () => {
+      setCapabilities(await api.capabilities());
+      setSettings(await api.settings());
+      const problem = await api.startupError();
+      await receiveCapture();
+      if (problem) setNotice({ text: errorMessage(problem), error: true });
+    });
+    const stops = [
+      on("capture-ready", () => void attempt(receiveCapture)),
+      on("app-error", (e) => setNotice({ text: errorMessage(e), error: true })),
+      on("quit-requested", () => setQuitting(true)),
+    ];
+    return () => {
+      for (const stop of stops) stop();
+    };
+  }, [attempt, receiveCapture]);
+
+  const unsaved = workspace.tabs.some(isUnsaved);
+  useEffect(() => void api.setUnsaved(unsaved), [unsaved]);
+
+  const capture = (mode: CaptureMode) => attempt(() => api.startCapture(mode));
+
+  const output = (kind: "copy" | "save") =>
+    attempt(async () => {
+      if (!tab) return;
+      const { id, doc } = tab;
+      const pixels = exportDoc(doc)[1]();
+      if (kind === "copy") {
+        await api.copyImage(pixels);
+        dispatch({ type: "saved", id, doc });
+        setNotice({ text: "Copied to the clipboard." });
+        return;
+      }
+      const path = await api.saveImage(pixels);
+      if (!path) return;
+      dispatch({ type: "saved", id, doc });
+      setNotice({ text: `Saved to ${path}` });
+    });
+
+  const paste = () => attempt(async () => insertImage(fromPixels(await api.pasteImage())));
+
+  const importFiles = (files: Iterable<File>) =>
+    attempt(async () => {
+      for (const file of files) insertImage(await fromFile(file));
+    });
+
+  const closeTab = (target: Tab) => {
+    const others = new Set(
+      workspace.tabs.filter((t) => t.id !== target.id).flatMap((t) => [...imagesOf(t)]),
+    );
+    for (const id of imagesOf(target)) if (!others.has(id)) images.delete(id);
+    dispatch({ type: "close", id: target.id });
+    setClosing(null);
+    setSelectedId(null);
+  };
+
+  const deleteSelected = () => {
+    if (!selected) return;
+    commit((d) => removeObject(d, selected.id));
+    setSelectedId(null);
+  };
+
+  const onKey = (e: KeyboardEvent) => {
+    const target = e.target as HTMLElement;
+    if (document.querySelector("dialog[open]")) return;
+    if (target.matches("textarea, select, input:not([type=range], [type=checkbox])")) return;
+    const key = e.key.toLowerCase();
+    const run = (action: () => unknown) => {
+      e.preventDefault();
+      action();
+    };
+    if (e.ctrlKey || e.metaKey) {
+      if (key === "v") run(paste);
+      else if (key === "o") run(() => fileInput.current?.click());
+      else if (!tab) return;
+      else if (key === "z") run(() => dispatch({ type: e.shiftKey ? "redo" : "undo" }));
+      else if (key === "y") run(() => dispatch({ type: "redo" }));
+      else if (key === "c") run(() => output("copy"));
+      else if (key === "s") run(() => output("save"));
+      else if (key === "w") run(() => (isUnsaved(tab) ? setClosing(tab) : closeTab(tab)));
+      return;
+    }
+    if (e.altKey || !tab) return;
+    const step = e.shiftKey ? 10 : 1;
+    const arrows: Record<string, [number, number]> = {
+      arrowleft: [-step, 0],
+      arrowright: [step, 0],
+      arrowup: [0, -step],
+      arrowdown: [0, step],
+    };
+    const nudge = arrows[key];
+    if (nudge && target.matches("input[type=range]")) return;
+    if (selected && nudge) {
+      run(() => commit((d) => moveObject(d, selected.id, ...nudge), `nudge:${selected.id}`));
+    } else if (selected && (key === "delete" || key === "backspace")) run(deleteSelected);
+    else if (selected && key === "]") run(() => commit((d) => reorder(d, selected.id, "forward")));
+    else if (selected && key === "[") run(() => commit((d) => reorder(d, selected.id, "backward")));
+    else if (key === "escape") run(() => (selectedId ? setSelectedId(null) : setTool("select")));
+    else {
+      const match = TOOLS.find((t) => t.key === key);
+      if (match) run(() => setTool(match.id));
+    }
+  };
+  const latestKeyHandler = useRef(onKey);
+  latestKeyHandler.current = onKey;
+  useEffect(() => {
+    const keydown = (e: KeyboardEvent) => latestKeyHandler.current(e);
+    // Releasing a key or slider ends the current merged undo step.
+    const settle = () => dispatch({ type: "settle" });
+    window.addEventListener("keydown", keydown);
+    window.addEventListener("keyup", settle);
+    window.addEventListener("pointerup", settle);
+    return () => {
+      window.removeEventListener("keydown", keydown);
+      window.removeEventListener("keyup", settle);
+      window.removeEventListener("pointerup", settle);
+    };
+  }, []);
+
+  const shortcut =
+    settings?.shortcut && capabilities?.globalShortcut
+      ? displayShortcut(settings.shortcut, capabilities.os)
+      : null;
+
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: drop target; Insert offers the same by keyboard
+    <div
+      className="app"
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        void importFiles([...e.dataTransfer.files]);
+      }}
+    >
+      <header>
+        <button type="button" className="primary" onClick={() => capture("region")}>
+          Capture region
+        </button>
+        <button type="button" onClick={() => capture("display")}>
+          Full display
+        </button>
+        <InsertMenu
+          others={workspace.tabs.filter((t) => t.id !== tab?.id)}
+          canInsert={tab !== undefined}
+          onFile={() => fileInput.current?.click()}
+          onPaste={paste}
+          onTab={(t) => insertImage(exportDoc(t.doc)[0])}
+        />
+        {tab && (
+          <>
+            <button
+              type="button"
+              aria-label="Undo"
+              title="Undo (Ctrl+Z)"
+              disabled={tab.past.length === 0}
+              onClick={() => dispatch({ type: "undo" })}
+            >
+              <Icon name="undo" />
+            </button>
+            <button
+              type="button"
+              aria-label="Redo"
+              title="Redo (Ctrl+Y)"
+              disabled={tab.future.length === 0}
+              onClick={() => dispatch({ type: "redo" })}
+            >
+              <Icon name="redo" />
+            </button>
+          </>
+        )}
+        <span className="spacer" />
+        {tab && (
+          <>
+            <button type="button" title="Copy image (Ctrl+C)" onClick={() => output("copy")}>
+              Copy
+            </button>
+            <button type="button" title="Save as PNG (Ctrl+S)" onClick={() => output("save")}>
+              Save
+            </button>
+          </>
+        )}
+        <button
+          type="button"
+          aria-label="Settings"
+          title="Settings"
+          disabled={!settings || !capabilities}
+          onClick={() => setShowSettings(true)}
+        >
+          <Icon name="settings" />
+        </button>
+        <input
+          ref={fileInput}
+          type="file"
+          accept="image/*"
+          multiple
+          hidden
+          onChange={(e) => {
+            void importFiles([...(e.target.files ?? [])]);
+            e.target.value = "";
+          }}
+        />
+      </header>
+
+      {workspace.tabs.length > 0 && (
+        <nav className="tabs" aria-label="Open images">
+          {workspace.tabs.map((t) => (
+            <div key={t.id} className={t === tab ? "tab active" : "tab"}>
+              <button
+                type="button"
+                aria-current={t === tab}
+                onClick={() => {
+                  dispatch({ type: "activate", id: t.id });
+                  setSelectedId(null);
+                }}
+              >
+                {t.name}
+                {isUnsaved(t) && <span title="Not saved or copied"> •</span>}
+              </button>
+              <button
+                type="button"
+                aria-label={`Close ${t.name}`}
+                onClick={() => (isUnsaved(t) ? setClosing(t) : closeTab(t))}
+              >
+                <Icon name="close" />
+              </button>
+            </div>
+          ))}
+        </nav>
+      )}
+
+      {tab && doc ? (
+        <main className="editor">
+          <div className="tools" role="toolbar" aria-label="Tools">
+            {TOOLS.map((t) => (
+              <button
+                type="button"
+                key={t.id}
+                aria-label={t.label}
+                aria-pressed={tool === t.id}
+                title={`${t.label} (${t.key.toUpperCase()})`}
+                onClick={() => {
+                  setTool(t.id);
+                  if (t.id !== "select") setSelectedId(null);
+                }}
+              >
+                <Icon name={t.id} />
+              </button>
+            ))}
+          </div>
+          <Properties
+            doc={doc}
+            tool={tool}
+            style={style}
+            selected={selected}
+            lockAspect={lockAspect}
+            onStyle={(change) => setStyle((s) => ({ ...s, ...change }))}
+            onLockAspect={setLockAspect}
+            onCommit={commit}
+            onDelete={deleteSelected}
+          />
+          <Canvas
+            key={tab.id}
+            doc={doc}
+            tool={tool}
+            style={style}
+            selectedId={selectedId}
+            lockAspect={lockAspect}
+            onSelect={setSelectedId}
+            onCommit={commit}
+            onToolDone={() => setTool("select")}
+          />
+        </main>
+      ) : (
+        <main className="start">
+          <h1>Take a screenshot</h1>
+          <p>
+            {shortcut ? (
+              <>
+                Press <kbd>{shortcut}</kbd> anywhere, or use the buttons above.
+              </>
+            ) : (
+              "Use the buttons above or the tray icon."
+            )}{" "}
+            You can also paste or drop an image here.
+          </p>
+          {settings && !settings.onboarded && (
+            <section>
+              <p>
+                Closing this window keeps Snipix running in the tray. Your images stay on this
+                computer.
+              </p>
+              {capabilities?.note && <p>{capabilities.note}</p>}
+              <button
+                type="button"
+                onClick={() =>
+                  attempt(async () =>
+                    setSettings(await api.saveSettings({ ...settings, onboarded: true })),
+                  )
+                }
+              >
+                Got it
+              </button>
+            </section>
+          )}
+        </main>
+      )}
+
+      {notice && (
+        <div className={notice.error ? "notice error" : "notice"} role="status">
+          {notice.text}
+          <button type="button" aria-label="Dismiss" onClick={() => setNotice(null)}>
+            <Icon name="close" />
+          </button>
+        </div>
+      )}
+
+      {pending[0] && (
+        <CaptureDialog
+          image={pending[0]}
+          onInsert={insertImage}
+          onOpen={openImage}
+          onDone={() => setPending((p) => p.slice(1))}
+        />
+      )}
+      {closing && (
+        <Dialog title={`Close ${closing.name}?`} onClose={() => setClosing(null)}>
+          <p>It has changes that were not saved or copied.</p>
+          <div className="buttons">
+            <button type="button" onClick={() => setClosing(null)}>
+              Keep open
+            </button>
+            <button type="button" className="primary" onClick={() => closeTab(closing)}>
+              Discard and close
+            </button>
+          </div>
+        </Dialog>
+      )}
+      {quitting && (
+        <Dialog title="Quit Snipix?" onClose={() => setQuitting(false)}>
+          <p>Some open images were not saved or copied. Quitting discards them.</p>
+          <div className="buttons">
+            <button type="button" onClick={() => setQuitting(false)}>
+              Keep working
+            </button>
+            <button type="button" className="primary" onClick={() => void api.quit()}>
+              Discard and quit
+            </button>
+          </div>
+        </Dialog>
+      )}
+      {showSettings && settings && capabilities && (
+        <SettingsDialog
+          settings={settings}
+          capabilities={capabilities}
+          onSaved={setSettings}
+          onClose={() => setShowSettings(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+function InsertMenu(props: {
+  others: Tab[];
+  canInsert: boolean;
+  onFile: () => void;
+  onPaste: () => void;
+  onTab: (tab: Tab) => void;
+}) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  const close = () => {
+    if (ref.current) ref.current.open = false;
+  };
+  const item = (label: string, action: () => void, key = label) => (
+    <button
+      type="button"
+      key={key}
+      onClick={() => {
+        close();
+        action();
+      }}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <details
+      ref={ref}
+      className="menu"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) close();
+      }}
+      onKeyDown={(e) => e.key === "Escape" && close()}
+    >
+      <summary>{props.canInsert ? "Insert image" : "Open image"}</summary>
+      <div>
+        {item("From file…", props.onFile)}
+        {item("From clipboard", props.onPaste)}
+        {props.canInsert && props.others.map((t) => item(t.name, () => props.onTab(t), t.id))}
+      </div>
+    </details>
+  );
+}
+
+/** A capture taken while an image is open never replaces it. */
+function CaptureDialog(props: {
+  image: ImageSource;
+  onInsert: (image: ImageSource) => void;
+  onOpen: (image: ImageSource) => void;
+  onDone: () => void;
+}) {
+  const { image, onInsert, onOpen, onDone } = props;
+  const preview = useMemo(() => {
+    const scale = Math.min(1, 640 / image.width, 480 / image.height);
+    const [canvas, ctx] = createCanvas(
+      Math.max(1, Math.round(image.width * scale)),
+      Math.max(1, Math.round(image.height * scale)),
+    );
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL();
+  }, [image]);
+  const choose = (action: (image: ImageSource) => void) => () => {
+    action(image);
+    onDone();
+  };
+  return (
+    <Dialog title="New capture" onClose={onDone}>
+      <img src={preview} alt="New capture" className="preview" />
+      <div className="buttons">
+        <button type="button" onClick={onDone}>
+          Discard
+        </button>
+        <button type="button" onClick={choose(onOpen)}>
+          Open as new image
+        </button>
+        <button type="button" className="primary" onClick={choose(onInsert)}>
+          Insert into current image
+        </button>
+      </div>
+    </Dialog>
+  );
+}

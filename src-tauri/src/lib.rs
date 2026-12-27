@@ -1,0 +1,133 @@
+mod capture;
+mod commands;
+mod error;
+mod output;
+mod session;
+mod settings;
+mod shortcut;
+
+use std::{sync::Mutex, time::Duration};
+
+use tauri::{
+    menu::{Menu, MenuItem, PredefinedMenuItem},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    AppHandle, Emitter, Manager, WindowEvent,
+};
+
+use capture::{CaptureProvider, XcapProvider};
+use error::AppError;
+use session::{Mode, Sessions};
+use settings::Settings;
+
+pub const MAIN: &str = "main";
+
+pub struct AppState {
+    provider: Box<dyn CaptureProvider>,
+    sessions: Sessions,
+    clipboard: output::ClipboardState,
+    settings: Mutex<Settings>,
+    startup_error: Mutex<Option<AppError>>,
+    unsaved: Mutex<bool>,
+}
+
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            session::show_main(app)
+        }))
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(shortcut::plugin())
+        .setup(|app| {
+            let handle = app.handle();
+            let settings = settings::load(handle);
+            let shortcut = settings.shortcut.clone();
+            app.manage(AppState {
+                provider: Box::new(XcapProvider),
+                sessions: Sessions::default(),
+                clipboard: Default::default(),
+                settings: Mutex::new(settings),
+                startup_error: Mutex::new(None),
+                unsaved: Mutex::new(false),
+            });
+            if let Err(error) = shortcut::register(handle, &shortcut) {
+                *app.state::<AppState>().startup_error.lock().unwrap() = Some(error);
+            }
+            build_tray(handle)?;
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            // Closing the editor keeps Snipix, and any open images, in the tray.
+            if let (MAIN, WindowEvent::CloseRequested { api, .. }) = (window.label(), event) {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::capabilities,
+            commands::get_settings,
+            commands::set_settings,
+            commands::startup_error,
+            commands::start_capture,
+            commands::overlay_frame,
+            commands::overlay_ready,
+            commands::overlay_focus,
+            commands::finish_capture,
+            commands::cancel_capture,
+            commands::take_capture,
+            commands::copy_image,
+            commands::paste_image,
+            commands::save_image,
+            commands::set_unsaved,
+            commands::quit,
+        ])
+        .run(tauri::generate_context!())
+        .expect("failed to start Snipix");
+}
+
+fn build_tray(app: &AppHandle) -> tauri::Result<()> {
+    let menu = Menu::with_items(
+        app,
+        &[
+            &MenuItem::with_id(app, "region", "Capture region", true, None::<&str>)?,
+            &MenuItem::with_id(app, "display", "Capture full display", true, None::<&str>)?,
+            &PredefinedMenuItem::separator(app)?,
+            &MenuItem::with_id(app, "open", "Open Snipix", true, None::<&str>)?,
+            &MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?,
+        ],
+    )?;
+    // Lets the tray menu itself disappear before the screen is captured.
+    let menu_delay = Duration::from_millis(300);
+    TrayIconBuilder::with_id("tray")
+        .icon(app.default_window_icon().expect("bundled icon").clone())
+        .tooltip("Snipix")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(move |app, event| match event.id().as_ref() {
+            "region" => session::start(app, Mode::Region, menu_delay),
+            "display" => session::start(app, Mode::Display, menu_delay),
+            "open" => session::show_main(app),
+            "quit" => request_quit(app),
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                session::show_main(tray.app_handle());
+            }
+        })
+        .build(app)?;
+    Ok(())
+}
+
+fn request_quit(app: &AppHandle) {
+    if *app.state::<AppState>().unsaved.lock().unwrap() {
+        session::show_main(app);
+        let _ = app.emit_to(MAIN, "quit-requested", ());
+    } else {
+        app.exit(0);
+    }
+}

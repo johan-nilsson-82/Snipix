@@ -1,0 +1,95 @@
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export interface Rect extends Point {
+  width: number;
+  height: number;
+}
+
+export type ArrowHead = "filled" | "open" | "double";
+export type StepShape = "circle" | "square";
+
+interface Base {
+  id: string;
+}
+export interface ArrowObject extends Base {
+  type: "arrow";
+  a: Point;
+  b: Point;
+  color: string;
+  size: number;
+  head: ArrowHead;
+}
+export interface LineObject extends Base {
+  type: "line";
+  a: Point;
+  b: Point;
+  color: string;
+  size: number;
+}
+export interface RectObject extends Base {
+  type: "rect";
+  box: Rect;
+  color: string;
+  size: number;
+}
+export interface HighlightObject extends Base {
+  type: "highlight";
+  box: Rect;
+  color: string;
+}
+export interface PenObject extends Base {
+  type: "pen";
+  points: Point[];
+  color: string;
+  size: number;
+}
+export interface TextObject extends Base {
+  type: "text";
+  at: Point;
+  text: string;
+  color: string;
+  size: number;
+}
+/** `at` is the center, `size` the radius, `n` the number shown. */
+export interface StepObject extends Base {
+  type: "step";
+  at: Point;
+  color: string;
+  size: number;
+  shape: StepShape;
+  sequence: number;
+  n: number;
+}
+/** Refers to untouched source pixels; only `box` changes when resized. */
+export interface ImageObject extends Base {
+  type: "image";
+  box: Rect;
+  imageId: string;
+}
+
+export type Annotation =
+  | ArrowObject
+  | LineObject
+  | RectObject
+  | HighlightObject
+  | PenObject
+  | TextObject
+  | StepObject
+  | ImageObject;
+
+/**
+ * Plain JSON and never mutated. All coordinates are pixels of the base image.
+ * `objects` is in drawing order, back to front.
+ */
+export interface Doc {
+  imageId: string;
+  width: number;
+  height: number;
+  crop: Rect | null;
+  objects: Annotation[];
+  /** First number of each step sequence; the last one receives new steps. */
+  sequenceStarts: number[];
+}

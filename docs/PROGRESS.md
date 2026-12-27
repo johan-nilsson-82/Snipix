@@ -1,0 +1,47 @@
+# Progress
+
+Milestones refer to the [implementation plan](https://github.com/johan-nilsson-82/personal-runbooks/blob/main/screenshot-tool/implementation-plan.md).
+
+| Milestone | State |
+| --- | --- |
+| M0 Feasibility | Windows 11 done. **macOS and Ubuntu GNOME Wayland not started, so the release gate is not met** |
+| M1 Foundation | Done on Windows. CI is written but has never run |
+| M2 Capture | Done on Windows |
+| M3 Editor | Done on Windows |
+| M4 Releases | The Windows installer builds; it has not been installed, upgraded or removed. No signing or releases |
+| M5 Extras | Not started |
+
+## Tested on Windows 11 (build 26300), 2026-12-27
+
+Displays: 3840×2160 at 150% (primary) and 3440×1440 at 100%, side by side. Release build, driven
+through the WebView2 debugging port.
+
+- Overlays cover both displays exactly, about 0.7 s after pressing the button.
+- 100% display: a copied region, read back by another program, equals a separate GDI screen grab
+  at every sampled pixel (15,251).
+- 150% display: 3,557 of 3,712 sampled pixels of the raw frame equal a GDI grab made just before.
+  The mismatches inspected were in a title bar that changes with focus.
+- Selection by dragging, one-pixel nudging, moving either edge, magnifier and size readout.
+- Global shortcut opens the overlays; pressing it again cancels. An invalid shortcut is refused.
+- Mouse pointer capture.
+- Editor: arrow and endpoint editing, box, steps 1-2-3, highlight, pen, text, inserting, moving
+  and resizing an image, paste as layer, undo, copy.
+- Capture while editing offers insert, open as new, or discard.
+- Save through the Windows dialog, close to tray, and a second launch reopening the first window.
+
+Automated tests cover numbering, geometry, undo, selection at five scale factors, exact export
+pixels and layer order.
+
+## Not tested
+
+- macOS and Linux: never compiled or run.
+- Displays left of or above the primary one (only unit tested), and changing displays mid-capture.
+- Tray menu clicks, the quit warning, capture delay, and the crop tool in the running app.
+- Pasting into common apps such as Word, Slack or a browser.
+
+## Known limitations
+
+- A selection cannot span two displays.
+- Wayland: no global shortcut, and overlay placement depends on the compositor.
+- On a display with a color profile, WebView2 color-manages the preview, so saturated colors may
+  look slightly different on screen. Captured and exported pixels are not affected.
