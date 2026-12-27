@@ -120,10 +120,32 @@ test("step markers are filled around their center", () => {
     at: { x: 100, y: 50 },
     color: "#ff0000",
     size: 20,
+    digits: 100,
     shape: "square",
   });
   expect(render(doc)(83, 50)).toEqual([255, 0, 0, 255]);
   expect(render(doc)(79, 50)).toEqual([79, 50, 40, 255]);
+});
+
+test("the number size changes the digits but not the marker", () => {
+  const white = (digits: number) => {
+    const at = render(
+      addStep(base, {
+        id: "s",
+        at: { x: 100, y: 50 },
+        color: "#ff0000",
+        size: 40,
+        digits,
+        shape: "square",
+      }),
+    );
+    let count = 0;
+    for (let y = 11; y < 90; y++)
+      for (let x = 61; x < 140; x++) if ((at(x, y)[1] ?? 0) > 128) count++;
+    return { count, edge: at(62, 50) };
+  };
+  expect(white(150).count).toBeGreaterThan(white(60).count * 3);
+  expect(white(150).edge).toEqual(white(60).edge);
 });
 
 test("a document survives JSON", () => {

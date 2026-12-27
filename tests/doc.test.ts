@@ -17,7 +17,14 @@ import { emptyWorkspace, imagesOf, isUnsaved, workspaceReducer } from "../src/co
 
 const base = createDoc("base", 400, 300);
 const step = (doc: Doc, id: string) =>
-  addStep(doc, { id, at: { x: 0, y: 0 }, color: "#ff0000", size: 10, shape: "circle" });
+  addStep(doc, {
+    id,
+    at: { x: 0, y: 0 },
+    color: "#ff0000",
+    size: 10,
+    digits: 100,
+    shape: "circle",
+  });
 const numbers = (doc: Doc) =>
   Object.fromEntries(doc.objects.flatMap((o) => (o.type === "step" ? [[o.id, o.n]] : [])));
 const three = ["a", "b", "c"].reduce(step, base);
@@ -31,9 +38,17 @@ describe("numbered steps", () => {
     expect(numbers(doc)).toEqual({ b: 1, c: 2 });
     expect(numbers(step(doc, "d"))).toEqual({ b: 1, c: 2, d: 3 });
   });
-  test("changing a number shifts the others", () => {
-    expect(numbers(setStepNumber(three, "c", 1))).toEqual({ c: 1, a: 2, b: 3 });
-    expect(numbers(setStepNumber(three, "a", 99))).toEqual({ b: 1, c: 2, a: 3 });
+  test("a step can get any number and later steps continue from it", () => {
+    const doc = setStepNumber(step(base, "a"), "a", 5);
+    expect(numbers(step(doc, "b"))).toEqual({ a: 5, b: 6 });
+    expect(numbers(setStepNumber(three, "c", 1))).toEqual({ a: 1, b: 2, c: 1 });
+    expect(numbers(setStepNumber(three, "a", -3))).toEqual({ a: 0, b: 2, c: 3 });
+  });
+  test("deleting keeps gaps and duplicates made on purpose", () => {
+    const gap = setStepNumber(three, "c", 9);
+    expect(numbers(removeObject(gap, "a"))).toEqual({ b: 1, c: 8 });
+    const twice = setStepNumber(three, "b", 1);
+    expect(numbers(removeObject(twice, "b"))).toEqual({ a: 1, c: 3 });
   });
   test("layer order does not affect numbers", () => {
     const doc = removeObject(reorder(three, "c", "back"), "a");

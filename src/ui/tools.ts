@@ -22,6 +22,7 @@ export interface Style {
   stroke: number;
   text: number;
   step: number;
+  digits: number;
   highlight: string;
   head: ArrowHead;
   shape: StepShape;
@@ -32,6 +33,7 @@ export const DEFAULT_STYLE: Style = {
   stroke: 6,
   text: 32,
   step: 24,
+  digits: 100,
   highlight: "#ffe14d",
   head: "filled",
   shape: "circle",

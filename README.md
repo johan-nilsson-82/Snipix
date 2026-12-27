@@ -19,6 +19,9 @@ See [docs/PROGRESS.md](docs/PROGRESS.md) for what has been tested.
 | Whole display | `Ctrl+A` |
 | Save changes | `Ctrl+S` updates the same file, `Ctrl+Alt+S` saves as a new one |
 
+Click a number with the numbered step tool to select it, then set its **Number**, **Number size** and
+**Marker size** at the top. With the select tool, double-click a number to type a new one.
+
 The strip at the bottom shows saved screenshots, newest first; click one to open it.
 Annotations become part of the picture when saved, so a reopened file cannot undo them.
 

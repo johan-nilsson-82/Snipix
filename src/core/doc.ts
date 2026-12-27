@@ -21,36 +21,34 @@ export const findObject = (doc: Doc, id: string | null) => doc.objects.find((o) 
 
 const isStep = (o: Annotation): o is StepObject => o.type === "step";
 
-/** Steps of a sequence in number order. */
-const stepsOf = (doc: Doc, sequence: number) =>
-  doc.objects
-    .filter(isStep)
-    .filter((s) => s.sequence === sequence)
-    .sort((a, b) => a.n - b.n);
+const numbersOf = (doc: Doc, sequence: number) =>
+  doc.objects.filter(isStep).flatMap((s) => (s.sequence === sequence ? [s.n] : []));
 
-function numberSteps(doc: Doc, sequence: number, order: StepObject[]): Doc {
-  const start = doc.sequenceStarts[sequence] ?? 1;
-  const numbers = new Map(order.map((step, i) => [step.id, start + i]));
-  return {
-    ...doc,
-    objects: doc.objects.map((o) => {
-      const n = numbers.get(o.id);
-      return isStep(o) && n !== undefined && n !== o.n ? { ...o, n } : o;
-    }),
-  };
+const mapSteps = (doc: Doc, sequence: number, change: (n: number) => number): Doc => ({
+  ...doc,
+  objects: doc.objects.map((o) =>
+    isStep(o) && o.sequence === sequence ? { ...o, n: change(o.n) } : o,
+  ),
+});
+
+/** Lowest number of a sequence, or the one its first step will get. */
+export function sequenceStart(doc: Doc, sequence: number): number {
+  const numbers = numbersOf(doc, sequence);
+  return numbers.length > 0 ? Math.min(...numbers) : (doc.sequenceStarts[sequence] ?? 1);
 }
 
 export function addObject(doc: Doc, object: Annotation): Doc {
   return { ...doc, objects: [...doc.objects, object] };
 }
 
-/** The new step continues the current sequence: 1, 2, 3… */
+/** The new step continues after the highest number of the current sequence. */
 export function addStep(
   doc: Doc,
-  step: Pick<StepObject, "id" | "at" | "color" | "size" | "shape">,
+  step: Pick<StepObject, "id" | "at" | "color" | "size" | "digits" | "shape">,
 ): Doc {
   const sequence = doc.sequenceStarts.length - 1;
-  const n = (doc.sequenceStarts[sequence] ?? 1) + stepsOf(doc, sequence).length;
+  const numbers = numbersOf(doc, sequence);
+  const n = numbers.length > 0 ? Math.max(...numbers) + 1 : sequenceStart(doc, sequence);
   return addObject(doc, { ...step, type: "step", sequence, n });
 }
 
@@ -65,38 +63,33 @@ export function updateObject(
 export const moveObject = (doc: Doc, id: string, dx: number, dy: number) =>
   updateObject(doc, id, (o) => translate(o, dx, dy));
 
-/** Deleting a step closes the gap, so its sequence stays contiguous. */
+/** Deleting a step closes the gap it leaves; other gaps were made on purpose. */
 export function removeObject(doc: Doc, id: string): Doc {
   const removed = findObject(doc, id);
   if (!removed) return doc;
   const next = { ...doc, objects: doc.objects.filter((o) => o.id !== id) };
-  return isStep(removed)
-    ? numberSteps(next, removed.sequence, stepsOf(next, removed.sequence))
-    : next;
+  if (!isStep(removed) || numbersOf(next, removed.sequence).includes(removed.n)) return next;
+  return mapSteps(next, removed.sequence, (n) => (n > removed.n ? n - 1 : n));
 }
 
-/** Give a step another number; the other steps shift to make room. */
-export function setStepNumber(doc: Doc, id: string, n: number): Doc {
-  const step = findObject(doc, id);
-  if (!step || !isStep(step)) return doc;
-  const others = stepsOf(doc, step.sequence).filter((s) => s.id !== id);
-  const start = doc.sequenceStarts[step.sequence] ?? 1;
-  others.splice(clamp(Math.round(n) - start, 0, others.length), 0, step);
-  return numberSteps(doc, step.sequence, others);
-}
+export const MAX_STEP = 9999;
+const stepNumber = (n: number) => clamp(Math.round(n), 0, MAX_STEP);
 
-/** Change the first number of a sequence and renumber it. */
+/** Give one step any number. Other steps keep theirs, so duplicates are allowed. */
+export const setStepNumber = (doc: Doc, id: string, n: number): Doc =>
+  updateObject(doc, id, (o) => (isStep(o) ? { ...o, n: stepNumber(n) } : o));
+
+/** Shift a whole sequence so that it starts at another number. */
 export function setSequenceStart(doc: Doc, sequence: number, start: number): Doc {
-  const sequenceStarts = doc.sequenceStarts.map((s, i) =>
-    i === sequence ? Math.max(0, Math.round(start)) : s,
-  );
-  return numberSteps({ ...doc, sequenceStarts }, sequence, stepsOf(doc, sequence));
+  const shift = stepNumber(start) - sequenceStart(doc, sequence);
+  const sequenceStarts = doc.sequenceStarts.map((s, i) => (i === sequence ? stepNumber(start) : s));
+  return mapSteps({ ...doc, sequenceStarts }, sequence, (n) => n + shift);
 }
 
 /** Later steps start again at 1; existing ones keep their numbers. */
 export function startSequence(doc: Doc): Doc {
   const current = doc.sequenceStarts.length - 1;
-  if (stepsOf(doc, current).length === 0) return doc;
+  if (numbersOf(doc, current).length === 0) return doc;
   return { ...doc, sequenceStarts: [...doc.sequenceStarts, 1] };
 }
 

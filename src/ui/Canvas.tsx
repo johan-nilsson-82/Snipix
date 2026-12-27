@@ -53,10 +53,12 @@ interface Props {
   onSelect: (id: string | null) => void;
   onCommit: (change: (doc: Doc) => Doc) => void;
   onToolDone: () => void;
+  onEditNumber: () => void;
 }
 
 export function Canvas(props: Props) {
-  const { doc, tool, style, selectedId, lockAspect, onSelect, onCommit, onToolDone } = props;
+  const { doc, tool, style, selectedId, lockAspect, onSelect, onCommit, onToolDone, onEditNumber } =
+    props;
   const hostRef = useRef<HTMLDivElement>(null);
   const [host, setHost] = useState({ width: 0, height: 0 });
   const [view, setView] = useState<View>({ zoom: 1, x: 0, y: 0 });
@@ -149,10 +151,14 @@ export function Canvas(props: Props) {
       if (!e.target.id()) onSelect(null);
       return;
     }
+    // An existing number is selected or moved instead of covered by a new one.
+    if (tool === "step" && e.target.id()) return;
     const id = newId();
     const { color, stroke: size } = style;
     if (tool === "step") {
-      onCommit((d) => addStep(d, { id, at, color, size: style.step, shape: style.shape }));
+      onCommit((d) =>
+        addStep(d, { id, at, color, size: style.step, digits: style.digits, shape: style.shape }),
+      );
       onSelect(id);
       return;
     }
@@ -275,11 +281,14 @@ export function Canvas(props: Props) {
                 <AnnotationShape
                   key={object.id}
                   object={object}
-                  interactive={tool === "select"}
+                  interactive={tool === "select" || (tool === "step" && object.type === "step")}
                   scale={scale}
                   onSelect={() => onSelect(object.id)}
                   onMove={(dx, dy) => onCommit((d) => moveObject(d, object.id, dx, dy))}
-                  onEdit={() => object.type === "text" && setEditing(object)}
+                  onEdit={() => {
+                    if (object.type === "text") setEditing(object);
+                    if (object.type === "step") onEditNumber();
+                  }}
                 />
               ))}
             </Group>

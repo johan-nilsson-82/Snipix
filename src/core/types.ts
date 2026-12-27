@@ -53,12 +53,13 @@ export interface TextObject extends Base {
   color: string;
   size: number;
 }
-/** `at` is the center, `size` the radius, `n` the number shown. */
+/** `at` is the center, `size` the radius, `n` the number, `digits` its size in percent. */
 export interface StepObject extends Base {
   type: "step";
   at: Point;
   color: string;
   size: number;
+  digits: number;
   shape: StepShape;
   sequence: number;
   n: number;

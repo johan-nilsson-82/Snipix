@@ -135,14 +135,15 @@ function triangle(ctx: Context, tip: number, back: number, spread: number) {
   ctx.fill();
 }
 
-function drawStep(ctx: Context, { at, size, shape, color, n }: StepObject) {
+function drawStep(ctx: Context, { at, size, digits, shape, color, n }: StepObject) {
   const label = String(n);
   ctx.beginPath();
   if (shape === "circle") ctx.arc(at.x, at.y, size, 0, Math.PI * 2);
   else ctx.roundRect(at.x - size, at.y - size, size * 2, size * 2, size * 0.25);
   ctx.fill();
   ctx.fillStyle = readableOn(color);
-  ctx.font = textFont(size * (label.length < 3 ? 1.15 : 0.8));
+  const fit = [1.15, 1.15, 0.8, 0.62][label.length - 1] ?? 0.5;
+  ctx.font = textFont((size * fit * digits) / 100);
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
   // Center the digits themselves rather than the font's line box.

@@ -423,6 +423,7 @@ export function App() {
             onSelect={setSelectedId}
             onCommit={commit}
             onToolDone={() => setTool("select")}
+            onEditNumber={() => document.getElementById("step-number")?.focus()}
           />
         </main>
       ) : (
