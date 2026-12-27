@@ -8,19 +8,32 @@ export interface Rect extends Point {
   height: number;
 }
 
-export type ArrowHead = "filled" | "open" | "double";
+export const ARROW_HEADS = [
+  "none",
+  "triangle",
+  "barbed",
+  "open",
+  "circle",
+  "square",
+  "diamond",
+  "bar",
+] as const;
+export type ArrowHead = (typeof ARROW_HEADS)[number];
 export type StepShape = "circle" | "square";
 
 interface Base {
   id: string;
 }
+/** Drawn from `a` to `b`; `headSize` is in percent of the size that suits the line. */
 export interface ArrowObject extends Base {
   type: "arrow";
   a: Point;
   b: Point;
   color: string;
   size: number;
-  head: ArrowHead;
+  start: ArrowHead;
+  end: ArrowHead;
+  headSize: number;
 }
 export interface LineObject extends Base {
   type: "line";

@@ -19,6 +19,8 @@ See [docs/PROGRESS.md](docs/PROGRESS.md) for what has been tested.
 | Whole display | `Ctrl+A` |
 | Save changes | `Ctrl+S` updates the same file, `Ctrl+Alt+S` saves as a new one |
 
+Arrows can have a different head at each end; choose them under **Start** and **End** at the top.
+
 Click a number to select it, drag a corner to resize it, or right-click it to type another number.
 **Number size** at the top changes only the digits. Right-clicking works on every annotation.
 

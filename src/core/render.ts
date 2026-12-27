@@ -1,6 +1,15 @@
 import { viewRect } from "./doc";
 import { distance } from "./geometry";
-import type { Annotation, Doc, Point, Rect, StepObject, TextObject } from "./types";
+import type {
+  Annotation,
+  ArrowHead,
+  ArrowObject,
+  Doc,
+  Point,
+  Rect,
+  StepObject,
+  TextObject,
+} from "./types";
 
 /**
  * The only place annotations are drawn. The editor uses the same functions at
@@ -32,7 +41,7 @@ export function drawObject(ctx: Context, object: Annotation, images: ImageLookup
   if ("size" in object) ctx.lineWidth = object.size;
   switch (object.type) {
     case "arrow":
-      drawArrow(ctx, object.a, object.b, object.size, object.head);
+      drawArrow(ctx, object);
       break;
     case "line":
       polyline(ctx, [object.a, object.b]);
@@ -83,56 +92,87 @@ function polyline(ctx: Context, points: Point[]) {
   ctx.stroke();
 }
 
-function drawArrow(ctx: Context, a: Point, b: Point, size: number, head: string) {
+function drawArrow(ctx: Context, { a, b, size, start, end, headSize }: ArrowObject) {
   const length = distance(a, b);
   if (length === 0) return;
-  const headLength = Math.min(Math.max(size * 3.6, 12), length * (head === "double" ? 0.5 : 1));
-  const angle = Math.atan2(b.y - a.y, b.x - a.x);
-  // Work along the x axis: tail at 0, tip exactly at `length`.
+  const heads = Number(start !== "none") + Number(end !== "none");
+  const headLength = Math.min(
+    (Math.max(size * 3.6, 12) * headSize) / 100,
+    length / Math.max(1, heads),
+  );
+  // Work along the x axis, with `a` at 0 and `b` at `length`.
   ctx.translate(a.x, a.y);
-  ctx.rotate(angle);
-  const spread = headLength * 0.48;
-  if (head === "open") {
-    // Pulled back by the miter so the visible point ends on the endpoint.
-    const slope = Math.atan2(spread, headLength);
-    const tip = length - Math.min(size / 2 / Math.sin(slope), length / 2);
-    ctx.lineJoin = "miter";
-    polyline(ctx, [
-      { x: 0, y: 0 },
-      { x: tip, y: 0 },
-    ]);
-    polyline(ctx, [
-      { x: tip - headLength, y: -spread },
-      { x: tip, y: 0 },
-      { x: tip - headLength, y: spread },
-    ]);
-    return;
-  }
-  const inset = headLength * 0.8;
-  const start = head === "double" ? inset : 0;
+  ctx.rotate(Math.atan2(b.y - a.y, b.x - a.x));
+
+  ctx.save();
+  ctx.rotate(Math.PI);
+  const from = drawHead(ctx, start, headLength, size);
+  ctx.restore();
+  ctx.save();
+  ctx.translate(length, 0);
+  const to = length - drawHead(ctx, end, headLength, size);
+  ctx.restore();
+
   ctx.lineCap = "butt";
-  if (length - inset > start) {
-    if (head !== "double") {
+  if (to > from) {
+    polyline(ctx, [
+      { x: from, y: 0 },
+      { x: to, y: 0 },
+    ]);
+  }
+}
+
+/**
+ * Draw a head pointing along +x with its foremost point exactly at 0. Returns
+ * how far behind that point the line has to stop to stay hidden under it.
+ */
+function drawHead(ctx: Context, head: ArrowHead, length: number, size: number): number {
+  const half = length * 0.48;
+  const fill = (...points: [number, number][]) => {
+    ctx.beginPath();
+    for (const [x, y] of points) ctx.lineTo(x, y);
+    ctx.closePath();
+    ctx.fill();
+  };
+  switch (head) {
+    case "none":
       ctx.beginPath();
       ctx.arc(0, 0, size / 2, 0, Math.PI * 2);
       ctx.fill();
+      return 0;
+    case "triangle":
+      fill([0, 0], [-length, -half], [-length, half]);
+      return length * 0.8;
+    case "barbed":
+      fill([0, 0], [-length, -half], [-length * 0.7, 0], [-length, half]);
+      return length * 0.6;
+    case "diamond":
+      fill([0, 0], [-length / 2, -half], [-length, 0], [-length / 2, half]);
+      return length / 2;
+    case "square":
+      fill([0, -half], [-half * 2, -half], [-half * 2, half], [0, half]);
+      return half;
+    case "circle":
+      ctx.beginPath();
+      ctx.arc(-half, 0, half, 0, Math.PI * 2);
+      ctx.fill();
+      return half;
+    case "bar":
+      fill([0, -half], [-size, -half], [-size, half], [0, half]);
+      return size / 2;
+    case "open": {
+      // Pulled back by the miter so the visible point ends at 0.
+      const miter = size / 2 / Math.sin(Math.atan2(half, length));
+      const tip = -Math.min(miter, length / 2);
+      ctx.lineJoin = "miter";
+      polyline(ctx, [
+        { x: tip - length, y: -half },
+        { x: tip, y: 0 },
+        { x: tip - length, y: half },
+      ]);
+      return -tip;
     }
-    polyline(ctx, [
-      { x: start, y: 0 },
-      { x: length - inset, y: 0 },
-    ]);
   }
-  triangle(ctx, length, length - headLength, spread);
-  if (head === "double") triangle(ctx, 0, headLength, spread);
-}
-
-function triangle(ctx: Context, tip: number, back: number, spread: number) {
-  ctx.beginPath();
-  ctx.moveTo(tip, 0);
-  ctx.lineTo(back, -spread);
-  ctx.lineTo(back, spread);
-  ctx.closePath();
-  ctx.fill();
 }
 
 function drawStep(ctx: Context, { at, size, digits, shape, color, n }: StepObject) {

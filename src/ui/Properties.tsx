@@ -4,12 +4,19 @@ import {
   setSequenceStart,
   setStepNumber,
   startSequence,
+  swapEnds,
   updateObject,
 } from "../core/doc";
-import type { Annotation, ArrowHead, Doc, StepShape } from "../core/types";
+import {
+  type Annotation,
+  ARROW_HEADS,
+  type ArrowHead,
+  type Doc,
+  type StepShape,
+} from "../core/types";
 import { Icon } from "./Icon";
 import { NumberField } from "./NumberField";
-import { COLORS, SIZE_LIMITS, type Style, sizeKey, type Tool } from "./tools";
+import { COLORS, HEAD_LABELS, SIZE_LIMITS, type Style, sizeKey, type Tool } from "./tools";
 
 interface Props {
   doc: Doc;
@@ -89,20 +96,45 @@ export function Properties(props: Props) {
         </label>
       )}
       {type === "arrow" && (
-        <label>
-          Head
-          <select
-            value={selected?.type === "arrow" ? selected.head : style.head}
-            onChange={(e) => {
-              const head = e.target.value as ArrowHead;
-              change("head", { head }, { head });
-            }}
-          >
-            <option value="filled">Filled</option>
-            <option value="open">Open</option>
-            <option value="double">Both ends</option>
-          </select>
-        </label>
+        <>
+          {(["start", "end"] as const).map((side) => (
+            <label key={side}>
+              {side === "start" ? "Start" : "End"}
+              <select
+                value={selected?.type === "arrow" ? selected[side] : style[side]}
+                onChange={(e) => {
+                  const head = { [side]: e.target.value as ArrowHead };
+                  change(side, head, head);
+                }}
+              >
+                {ARROW_HEADS.map((head) => (
+                  <option key={head} value={head}>
+                    {HEAD_LABELS[head]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+          <label>
+            Head size
+            <input
+              type="range"
+              min={50}
+              max={300}
+              step={10}
+              value={selected?.type === "arrow" ? selected.headSize : style.headSize}
+              onChange={(e) => {
+                const headSize = Number(e.target.value);
+                change("headSize", { headSize }, { headSize });
+              }}
+            />
+          </label>
+          {selected?.type === "arrow" && (
+            <button type="button" onClick={() => onCommit((d) => swapEnds(d, selected.id))}>
+              Swap ends
+            </button>
+          )}
+        </>
       )}
       {type === "step" && (
         <>

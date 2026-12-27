@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { createCanvas } from "@napi-rs/canvas";
 import { addObject, addStep, createDoc, reorder, viewRect } from "../src/core/doc";
 import { type Context, type ImageSource, renderDoc } from "../src/core/render";
-import type { Annotation, Doc } from "../src/core/types";
+import { type Annotation, ARROW_HEADS, type ArrowHead, type Doc } from "../src/core/types";
 
 /** Every pixel has a unique color, so any offset or resampling is visible. */
 function pattern(width: number, height: number, blue: number) {
@@ -89,23 +89,38 @@ test("a crop cuts layers off", () => {
   expect(at(25, 25)).toEqual([25, 25, 40, 255]);
 });
 
-test("arrow tips end exactly at the endpoint for every head style", () => {
-  for (const head of ["filled", "open", "double"] as const) {
-    const at = render(
-      addObject(base, {
-        id: "a",
-        type: "arrow",
-        a: { x: 20, y: 50 },
-        b: { x: 150, y: 50 },
-        color: "#ffffff",
-        size: 6,
-        head,
-      }),
-    );
-    expect(at(80, 50)).toEqual([255, 255, 255, 255]);
-    expect(at(146, 50)[2]).toBe(255);
+const arrow = (start: ArrowHead, end: ArrowHead, headSize = 100) =>
+  render(
+    addObject(base, {
+      id: "a",
+      type: "arrow",
+      a: { x: 20, y: 50 },
+      b: { x: 150, y: 50 },
+      color: "#ffffff",
+      size: 6,
+      start,
+      end,
+      headSize,
+    }),
+  );
+
+test("every arrow head ends exactly at its endpoint, at both ends", () => {
+  for (const head of ARROW_HEADS.filter((h) => h !== "none")) {
+    const at = arrow(head, head);
+    // Unbroken line from one head into the other.
+    for (let x = 24; x <= 146; x++) expect(at(x, 50)).toEqual([255, 255, 255, 255]);
+    expect(at(18, 50)).toEqual([18, 50, 40, 255]);
     expect(at(152, 50)).toEqual([152, 50, 40, 255]);
   }
+});
+
+test("the ends are independent and the head size scales only the heads", () => {
+  const at = arrow("none", "square");
+  expect(at(140, 42)).toEqual([255, 255, 255, 255]);
+  expect(at(30, 42)).toEqual([30, 42, 40, 255]);
+  const large = arrow("none", "square", 200);
+  expect(large(140, 34)).toEqual([255, 255, 255, 255]);
+  expect(large(80, 45)).toEqual([80, 45, 40, 255]);
 });
 
 test("box outline has the chosen width and leaves the inside alone", () => {

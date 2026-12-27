@@ -24,7 +24,9 @@ export interface Style {
   step: number;
   digits: number;
   highlight: string;
-  head: ArrowHead;
+  start: ArrowHead;
+  end: ArrowHead;
+  headSize: number;
   shape: StepShape;
 }
 
@@ -35,7 +37,9 @@ export const DEFAULT_STYLE: Style = {
   step: 24,
   digits: 100,
   highlight: "#ffe14d",
-  head: "filled",
+  start: "none",
+  end: "triangle",
+  headSize: 100,
   shape: "circle",
 };
 
@@ -57,3 +61,14 @@ export function sizeKey(type: string): SizeKey | null {
   if (type === "text" || type === "step") return type;
   return ["arrow", "line", "rect", "pen"].includes(type) ? "stroke" : null;
 }
+
+export const HEAD_LABELS: Record<ArrowHead, string> = {
+  none: "– None",
+  triangle: "▶ Triangle",
+  barbed: "➤ Barbed",
+  open: "❯ Open",
+  circle: "● Circle",
+  square: "■ Square",
+  diamond: "◆ Diamond",
+  bar: "┃ Bar",
+};

@@ -119,6 +119,10 @@ export function startSequence(doc: Doc): Doc {
   return { ...doc, sequenceStarts: [...doc.sequenceStarts, 1] };
 }
 
+/** Exchange the heads of an arrow; the arrow itself stays where it is. */
+export const swapEnds = (doc: Doc, id: string): Doc =>
+  updateObject(doc, id, (o) => (o.type === "arrow" ? { ...o, start: o.end, end: o.start } : o));
+
 export type Order = "front" | "forward" | "backward" | "back";
 
 export function reorder(doc: Doc, id: string, order: Order): Doc {

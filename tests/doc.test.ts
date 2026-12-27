@@ -12,6 +12,7 @@ import {
   setStepNumber,
   settleObject,
   startSequence,
+  swapEnds,
   viewRect,
 } from "../src/core/doc";
 import { cropRect, resizeBox, resizeMarker, snapAngle } from "../src/core/geometry";
@@ -127,11 +128,18 @@ describe("layers and geometry", () => {
       b: { x: 30, y: 40 },
       color: "#000000",
       size: 4,
-      head: "filled",
+      start: "circle",
+      end: "triangle",
+      headSize: 100,
     });
     expect(moveObject(doc, "x", 5, -2).objects[0]).toMatchObject({
       a: { x: 6, y: 0 },
       b: { x: 35, y: 38 },
+    });
+    expect(swapEnds(doc, "x").objects[0]).toMatchObject({
+      a: { x: 1, y: 2 },
+      start: "triangle",
+      end: "circle",
     });
   });
   test("angle snapping", () => {

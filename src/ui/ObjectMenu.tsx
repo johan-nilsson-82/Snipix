@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { removeObject, reorder, setStepNumber } from "../core/doc";
+import { removeObject, reorder, setStepNumber, swapEnds } from "../core/doc";
 import { clamp } from "../core/geometry";
 import type { Annotation, Doc, Point } from "../core/types";
 import { NumberField } from "./NumberField";
@@ -76,6 +76,7 @@ export function ObjectMenu(props: {
           onDone={onClose}
         />
       )}
+      {object.type === "arrow" && item("Swap ends", () => onCommit((d) => swapEnds(d, id)))}
       {object.type === "text" && item("Edit text", onEditText)}
       {item("Bring to front", () => onCommit((d) => reorder(d, id, "front")))}
       {item("Send to back", () => onCommit((d) => reorder(d, id, "back")))}

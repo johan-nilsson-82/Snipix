@@ -217,7 +217,17 @@ export function Canvas(props: Props) {
     onSelect(null);
     const box = { ...at, width: 0, height: 0 };
     if (tool === "arrow")
-      setDraft({ id, type: "arrow", a: at, b: at, color, size, head: style.head });
+      setDraft({
+        id,
+        type: "arrow",
+        a: at,
+        b: at,
+        color,
+        size,
+        start: style.start,
+        end: style.end,
+        headSize: style.headSize,
+      });
     if (tool === "line") setDraft({ id, type: "line", a: at, b: at, color, size });
     if (tool === "pen") setDraft({ id, type: "pen", points: [at], color, size });
     if (tool === "rect") setDraft({ id, type: "rect", box, color, size });
