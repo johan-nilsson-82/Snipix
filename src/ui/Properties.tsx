@@ -11,12 +11,22 @@ import {
   type Annotation,
   ARROW_HEADS,
   type ArrowHead,
+  type BubbleShape,
   type Doc,
   type StepShape,
 } from "../core/types";
 import { Icon } from "./Icon";
 import { NumberField } from "./NumberField";
-import { COLORS, FONTS, HEAD_LABELS, SIZE_LIMITS, type Style, sizeKey, type Tool } from "./tools";
+import {
+  BUBBLES,
+  COLORS,
+  FONTS,
+  HEAD_LABELS,
+  SIZE_LIMITS,
+  type Style,
+  sizeKey,
+  type Tool,
+} from "./tools";
 
 interface Props {
   doc: Doc;
@@ -177,6 +187,35 @@ export function Properties(props: Props) {
               </button>
             ))}
           </div>
+          <label>
+            Bubble
+            <select
+              value={text.bubble}
+              onChange={(e) => {
+                const bubble = e.target.value as BubbleShape;
+                change("bubble", { bubble }, { bubble });
+              }}
+            >
+              {Object.entries(BUBBLES).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {text.bubble !== "none" && (
+            <label>
+              Fill
+              <input
+                type="color"
+                value={text.fill}
+                onChange={(e) => {
+                  const fill = e.target.value;
+                  change("fill", { fill }, { fill });
+                }}
+              />
+            </label>
+          )}
         </>
       )}
       {type === "step" && (

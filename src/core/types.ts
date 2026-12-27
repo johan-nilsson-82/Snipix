@@ -65,10 +65,19 @@ export interface FontStyle {
   italic: boolean;
   underline: boolean;
 }
-export interface TextObject extends Base, FontStyle {
+export type BubbleShape = "none" | "cartoon" | "square";
+export interface BubbleStyle {
+  bubble: BubbleShape;
+  /** Background of the bubble; its outline has the color of the text. */
+  fill: string;
+}
+/** `at` is the top left of the text; a bubble lies around it. */
+export interface TextObject extends Base, FontStyle, BubbleStyle {
   type: "text";
   at: Point;
   text: string;
+  /** Tip of the bubble's tail; null until it is moved. */
+  tail: Point | null;
   color: string;
   size: number;
 }

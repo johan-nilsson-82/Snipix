@@ -65,6 +65,7 @@ export function translate<T extends Annotation>(object: T, dx: number, dy: numbe
     case "pen":
       return { ...object, points: object.points.map(move) };
     case "text":
+      return { ...object, at: move(object.at), tail: object.tail && move(object.tail) };
     case "step":
       return { ...object, at: move(object.at) };
     default:

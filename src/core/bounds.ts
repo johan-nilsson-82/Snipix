@@ -1,3 +1,4 @@
+import { bubbleBody, bubbleOutline } from "./bubble";
 import { distance } from "./geometry";
 import type {
   Annotation,
@@ -32,7 +33,7 @@ function measureLines(object: TextObject) {
   const lines = object.text.split("\n");
   if (!measure) return lines.map((line) => ({ width: line.length * object.size * 0.6 }));
   measure.font = textFont(object.size, object);
-  measure.textBaseline = "top";
+  measure.textBaseline = "alphabetic";
   return lines.map((line) => (measure as Measure).measureText(line));
 }
 
@@ -42,17 +43,39 @@ export function textBox(object: TextObject): Rect {
   return { ...object.at, width, height: lines.length * object.size * LINE_HEIGHT };
 }
 
+/** Where the speech bubble of a text lies, or null if it has none. */
+export function bubbleOf(object: TextObject) {
+  const { bubble, size } = object;
+  if (bubble === "none") return null;
+  const body = bubbleBody(textBox(object), size, bubble);
+  const tail = object.tail ?? {
+    x: body.x + body.width * 0.2,
+    y: body.y + body.height + size * 1.2,
+  };
+  const outline = bubbleOutline(body, size, bubble, tail);
+  return { body, tail, outline, lineWidth: Math.max(1.5, size * 0.08) };
+}
+
+/** Baseline below the top of a line, placed as in a CSS text box, so typed text stays put. */
+export function baseline(line: Partial<TextMetrics>, size: number): number {
+  const { fontBoundingBoxAscent: up = size * 0.9, fontBoundingBoxDescent: down = size * 0.25 } =
+    line;
+  return (size * LINE_HEIGHT + up - down) / 2;
+}
+
 /** The text box plus slanted or tall letters that reach out of it. */
 function textBounds(object: TextObject): Rect {
+  const bubble = bubbleOf(object);
+  if (bubble) return around(bubble.outline.map((p) => ({ ...p, r: bubble.lineWidth / 2 })));
   const { x, y } = object.at;
   const box = textBox(object);
   return measureLines(object).reduce<Rect>((area, line, i) => {
     if (!("actualBoundingBoxLeft" in line)) return area;
-    const top = y + i * object.size * LINE_HEIGHT;
+    const base = y + i * object.size * LINE_HEIGHT + baseline(line, object.size);
     const left = Math.min(area.x, x - line.actualBoundingBoxLeft);
-    const up = Math.min(area.y, top - line.actualBoundingBoxAscent);
+    const up = Math.min(area.y, base - line.actualBoundingBoxAscent);
     const right = Math.max(area.x + area.width, x + line.actualBoundingBoxRight);
-    const down = Math.max(area.y + area.height, top + line.actualBoundingBoxDescent);
+    const down = Math.max(area.y + area.height, base + line.actualBoundingBoxDescent);
     return { x: left, y: up, width: right - left, height: down - up };
   }, box);
 }

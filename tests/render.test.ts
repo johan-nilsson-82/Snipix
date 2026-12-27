@@ -192,14 +192,22 @@ test("the bounds match what is really painted", () => {
   const style = { id: "o", color: "#ff0000", size: 14 };
   const a = { x: 150, y: 160 };
   const font = { font: "Times New Roman", bold: false, italic: false, underline: true };
+  const plain = { bubble: "none", fill: "#ffffff", tail: null } as const;
+  const tails = [
+    null,
+    { x: 40, y: 60 },
+    { x: 330, y: 380 },
+    { x: 370, y: 190 },
+    { x: 200, y: 180 },
+  ];
   const box = { ...a, width: 90, height: 60 };
   const objects: Annotation[] = [
     { ...style, type: "line", a, b: { x: 260, y: 230 } },
     { ...style, type: "pen", points: [a, { x: 200, y: 90 }, { x: 250, y: 260 }] },
     { ...style, type: "rect", box },
     { ...style, type: "highlight", box },
-    { ...style, ...font, type: "text", at: a, text: "fjord", size: 60 },
-    { ...style, ...font, type: "text", at: a, text: "jf\nÅgf", size: 60, italic: true },
+    { ...style, ...font, ...plain, type: "text", at: a, text: "fjord", size: 60 },
+    { ...style, ...font, ...plain, type: "text", at: a, text: "jf\nÅgf", size: 60, italic: true },
     { ...style, type: "step", at: a, digits: 100, shape: "square", sequence: 0, n: 1 },
   ];
   for (const head of ARROW_HEADS) {
@@ -210,6 +218,12 @@ test("the bounds match what is really painted", () => {
     ]) {
       objects.push({ ...style, type: "arrow", a, b, start: "none", end: head, headSize: 150 });
       objects.push({ ...style, type: "arrow", a, b, start: head, end: head, headSize: 60 });
+    }
+  }
+  for (const bubble of ["cartoon", "square"] as const) {
+    for (const tail of tails) {
+      const text = { text: "Hello\nyou", size: 30, bubble, fill: "#ffffff", tail };
+      objects.push({ ...style, ...font, ...text, type: "text", at: a });
     }
   }
   for (const object of objects) {
@@ -235,7 +249,7 @@ test("the bounds match what is really painted", () => {
     // Positive: something is cut off. Very negative: an unneeded margin.
     const worst = { ...object, errors };
     expect(Math.max(...errors), JSON.stringify(worst)).toBeLessThanOrEqual(1);
-    if (object.type === "text") continue; // its box includes the line spacing
+    if (object.type === "text" && object.bubble === "none") continue; // its box includes the line spacing
     expect(Math.min(...errors), JSON.stringify(worst)).toBeGreaterThanOrEqual(-2);
   }
 });

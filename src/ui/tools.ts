@@ -1,5 +1,5 @@
 import { DEFAULT_FONT } from "../core/bounds";
-import type { ArrowHead, FontStyle, StepShape } from "../core/types";
+import type { ArrowHead, BubbleShape, BubbleStyle, FontStyle, StepShape } from "../core/types";
 import type { IconName } from "./Icon";
 
 export type Tool =
@@ -18,7 +18,7 @@ export const TOOLS: { id: Tool & IconName; label: string; key: string }[] = [
 ];
 
 /** Style for the next annotation; sizes are image pixels. */
-export interface Style extends FontStyle {
+export interface Style extends FontStyle, BubbleStyle {
   color: string;
   stroke: number;
   text: number;
@@ -46,6 +46,8 @@ export const DEFAULT_STYLE: Style = {
   shape: "circle",
   shadow: true,
   ...DEFAULT_FONT,
+  bubble: "none",
+  fill: "#ffffff",
 };
 
 export const COLORS = [
@@ -58,6 +60,12 @@ export const COLORS = [
   "#1a1a1a",
   "#ffffff",
 ];
+
+export const BUBBLES: Record<BubbleShape, string> = {
+  none: "None",
+  cartoon: "Cartoon",
+  square: "Square",
+};
 
 export const FONTS = [
   "Segoe UI",

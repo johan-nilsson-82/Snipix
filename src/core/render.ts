@@ -1,5 +1,7 @@
 import {
   arrowHeadLength,
+  baseline,
+  bubbleOf,
   HEAD_WIDTH,
   headPolygon,
   LINE_HEIGHT,
@@ -81,16 +83,35 @@ export function drawObject(ctx: Context, object: Annotation, images: ImageLookup
   ctx.restore();
 }
 
+/** The speech bubble behind a text, if it has one. */
+export function drawBubble(ctx: Context, object: TextObject) {
+  const bubble = bubbleOf(object);
+  if (!bubble) return;
+  ctx.save();
+  ctx.beginPath();
+  for (const p of bubble.outline) ctx.lineTo(p.x, p.y);
+  ctx.closePath();
+  ctx.fillStyle = object.fill;
+  ctx.strokeStyle = object.color;
+  ctx.lineWidth = bubble.lineWidth;
+  ctx.lineJoin = "round";
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawText(ctx: Context, object: TextObject) {
   const { at, size, underline } = object;
+  drawBubble(ctx, object);
   ctx.font = textFont(size, object);
-  ctx.textBaseline = "top";
-  object.text.split("\n").forEach((line, i) => {
-    const y = at.y + i * size * LINE_HEIGHT;
-    ctx.fillText(line, at.x, y);
-    if (!underline) return;
-    const { width, alphabeticBaseline = -size * 0.9 } = ctx.measureText(line);
-    ctx.fillRect(at.x, y - alphabeticBaseline + size * 0.08, width, Math.max(1, size / 15));
+  ctx.textBaseline = "alphabetic";
+  const lines = object.text.split("\n").map((line) => ({ line, metrics: ctx.measureText(line) }));
+  const widest = Math.max(...lines.map(({ metrics }) => metrics.width));
+  lines.forEach(({ line, metrics }, i) => {
+    const x = at.x + (object.bubble === "cartoon" ? (widest - metrics.width) / 2 : 0);
+    const y = at.y + i * size * LINE_HEIGHT + baseline(metrics, size);
+    ctx.fillText(line, x, y);
+    if (underline) ctx.fillRect(x, y + size * 0.08, metrics.width, Math.max(1, size / 15));
   });
 }
 

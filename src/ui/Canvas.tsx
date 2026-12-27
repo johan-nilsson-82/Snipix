@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 import { Circle, Group, Rect as KonvaRect, Layer, Shape, Stage } from "react-konva";
-import { LINE_HEIGHT, textBox, textFont } from "../core/bounds";
+import { bubbleOf, LINE_HEIGHT, textBox, textFont } from "../core/bounds";
 import {
   addObject,
   addStep,
@@ -31,7 +31,7 @@ import {
   resizeMarker,
   snapAngle,
 } from "../core/geometry";
-import { type Context, drawObject, SHADOW } from "../core/render";
+import { type Context, drawBubble, drawObject, SHADOW } from "../core/render";
 import type { Annotation, Doc, Point, Rect, TextObject } from "../core/types";
 import { createCanvas, images } from "../platform/images";
 import { CAPTURE_DRAG } from "./Filmstrip";
@@ -218,9 +218,9 @@ export function Canvas(props: Props) {
     if (tool === "text") {
       e.evt.preventDefault(); // keep the focus for the text box
       const top = { x: at.x, y: at.y - (style.text * LINE_HEIGHT) / 2 };
-      const { font, bold, italic, underline } = style;
-      const look = { color, size: style.text, font, bold, italic, underline };
-      setEditing({ id, type: "text", at: top, text: "", ...look });
+      const { font, bold, italic, underline, bubble, fill } = style;
+      const look = { color, size: style.text, font, bold, italic, underline, bubble, fill };
+      setEditing({ id, type: "text", at: top, text: "", tail: null, ...look });
       return;
     }
     drawing.current = at;
@@ -384,6 +384,12 @@ export function Canvas(props: Props) {
                 }}
               />
             </Group>
+            {editing && (
+              <Shape
+                listening={false}
+                sceneFunc={(context) => drawBubble(native(context), editing)}
+              />
+            )}
             {shown.map((object) => (
               // What is being drawn or moved may leave the picture, which then grows.
               <Group
@@ -448,6 +454,7 @@ export function Canvas(props: Props) {
           scale={scale}
           left={origin.x + (editing.at.x - area.x) * scale}
           top={origin.y + (editing.at.y - area.y) * scale}
+          onChange={(text) => setEditing({ ...editing, text })}
           onDone={finishText}
         />
       )}
@@ -503,7 +510,7 @@ function isDrawn(object: Annotation, minimum: number): boolean {
 function boundsOf(object: Annotation): Rect | null {
   switch (object.type) {
     case "text":
-      return textBox(object);
+      return bubbleOf(object)?.body ?? textBox(object);
     case "step":
       return {
         x: object.at.x - object.size,
@@ -554,6 +561,10 @@ function AnnotationShape(props: {
           context.moveTo(object.a.x, object.a.y);
           context.lineTo(object.b.x, object.b.y);
           context.strokeShape(shape);
+        } else if (object.type === "text" && object.bubble !== "none") {
+          for (const p of bubbleOf(object)?.outline ?? []) context.lineTo(p.x, p.y);
+          context.closePath();
+          context.fillShape(shape);
         } else if (object.type === "pen") {
           for (const p of object.points) context.lineTo(p.x, p.y);
           context.strokeShape(shape);
@@ -650,6 +661,15 @@ function Handles(props: {
   const outline = (
     <KonvaRect {...scaled(box, scale)} stroke={ACCENT} strokeWidth={1} listening={false} />
   );
+  if (object.type === "text") {
+    const tail = bubbleOf(object)?.tail;
+    return (
+      <>
+        {outline}
+        {tail && handle("tail", tail, "crosshair", (to) => ({ ...object, tail: to }))}
+      </>
+    );
+  }
   if (!("box" in object) && object.type !== "step") return outline;
   const frame = spread(box, scale);
   return (
@@ -712,11 +732,15 @@ function TextEditor(props: {
   scale: number;
   left: number;
   top: number;
+  onChange: (text: string) => void;
   onDone: (text: string) => void;
 }) {
-  const { object, scale, left, top, onDone } = props;
-  const [text, setText] = useState(object.text);
-  const box = textBox({ ...object, text: `${text}M` });
+  const { object, scale, left, top, onChange, onDone } = props;
+  const { text } = object;
+  const box = textBox(object);
+  // Room for the next letter, so the text does not scroll while typing.
+  const room = object.size * scale;
+  const centered = object.bubble === "cartoon";
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     ref.current?.focus();
@@ -730,16 +754,17 @@ function TextEditor(props: {
       value={text}
       spellCheck={false}
       style={{
-        left,
+        left: centered ? left - room / 2 : left,
         top,
-        width: box.width * scale + 4,
+        width: box.width * scale + room,
+        textAlign: centered ? "center" : "left",
         height: box.height * scale + 4,
         color: object.color,
         font: textFont(object.size * scale, object),
         textDecoration: object.underline ? "underline" : "none",
         lineHeight: LINE_HEIGHT,
       }}
-      onChange={(e) => setText(e.target.value)}
+      onChange={(e) => onChange(e.target.value)}
       onBlur={() => onDone(text)}
       onKeyDown={(e) => {
         e.stopPropagation();
