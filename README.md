@@ -10,14 +10,14 @@ See [docs/PROGRESS.md](docs/PROGRESS.md) for what has been tested.
 
 | Action | How |
 | --- | --- |
-| Capture a region | `Ctrl+Shift+1` (change it in Settings), tray menu, or **Capture region** |
+| Capture a region | `Ctrl+Shift+S` (change it in Settings), tray menu, or **Capture region** |
 | Cancel | `Esc`, right-click, or the shortcut again |
 | Place the pointer exactly | Arrows move it one pixel, also while dragging |
 | Adjust before saving | Turn on **Adjust the selection before saving** in Settings. Arrows move it, `Shift`+arrows move the right/bottom edge, `Alt`+arrows the left/top edge. Add `Ctrl` for 10 pixels |
 | Select by keyboard | Arrows, `Space` to start, arrows, `Enter` |
 | Magnifier zoom | Scroll wheel or `+` / `-` |
 | Whole display | `Ctrl+A` |
-| Save changes | `Ctrl+S` updates the same file, `Ctrl+Shift+S` saves as a new one |
+| Save changes | `Ctrl+S` updates the same file, `Ctrl+Alt+S` saves as a new one |
 
 Screenshots go to `Pictures\Snipix`; change the folder in Settings.
 

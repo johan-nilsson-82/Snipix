@@ -199,7 +199,7 @@ export function App() {
       else if (key === "z") run(() => dispatch({ type: e.shiftKey ? "redo" : "undo" }));
       else if (key === "y") run(() => dispatch({ type: "redo" }));
       else if (key === "c") run(() => output("copy"));
-      else if (key === "s") run(() => output(e.shiftKey ? "saveAs" : "save"));
+      else if (key === "s") run(() => output(e.altKey ? "saveAs" : "save"));
       else if (key === "w") run(() => (isUnsaved(tab) ? setClosing(tab) : closeTab(tab)));
       return;
     }
@@ -299,7 +299,7 @@ export function App() {
             </button>
             <button
               type="button"
-              title="Save (Ctrl+S). Save as: Ctrl+Shift+S"
+              title="Save (Ctrl+S). Save as: Ctrl+Alt+S"
               onClick={() => output("save")}
             >
               Save

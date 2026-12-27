@@ -23,7 +23,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            shortcut: "CommandOrControl+Shift+1".into(),
+            shortcut: "CommandOrControl+Shift+S".into(),
             delay_seconds: 0,
             include_cursor: false,
             onboarded: false,
