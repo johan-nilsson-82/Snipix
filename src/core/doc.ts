@@ -1,4 +1,4 @@
-import { paintedBounds } from "./bounds";
+import { paintedBounds, shadowBounds } from "./bounds";
 import { clamp, translate, unionRect } from "./geometry";
 import type { Annotation, Doc, Highlighter, ImageObject, Point, Rect, StepObject } from "./types";
 
@@ -14,13 +14,21 @@ export function createDoc(imageId: string, width: number, height: number): Doc {
   return { imageId, width, height, crop: null, objects: [], sequenceStarts: [1] };
 }
 
+/** Grows to show an object. A shadow alone is no reason to, but it comes along. */
+function including(area: Rect, object: Annotation): Rect {
+  const own = paintedBounds(object);
+  const inside =
+    own.x >= area.x &&
+    own.y >= area.y &&
+    own.x + own.width <= area.x + area.width &&
+    own.y + own.height <= area.y + area.height;
+  return inside ? area : unionRect(area, shadowBounds(object) ?? own);
+}
+
 /** The base image plus everything that sticks out of it. Hiding adds nothing to a picture. */
 export function contentRect(doc: Doc): Rect {
   const base: Rect = { x: 0, y: 0, width: doc.width, height: doc.height };
-  return doc.objects.reduce(
-    (area, o) => (o.type === "redact" ? area : unionRect(area, paintedBounds(o))),
-    base,
-  );
+  return doc.objects.reduce((area, o) => (o.type === "redact" ? area : including(area, o)), base);
 }
 
 /** The visible, exported area. Parts without any image are transparent. */
@@ -41,7 +49,7 @@ function aligned(object: Annotation): Annotation {
 
 /** An existing crop grows to show an object that was just placed. */
 const cropAround = (doc: Doc, object: Annotation) =>
-  object.type === "redact" ? doc.crop : doc.crop && unionRect(doc.crop, paintedBounds(object));
+  object.type === "redact" ? doc.crop : doc.crop && including(doc.crop, object);
 
 export const findObject = (doc: Doc, id: string | null) => doc.objects.find((o) => o.id === id);
 
@@ -71,7 +79,7 @@ export function addObject(doc: Doc, object: Annotation): Doc {
 /** The new step continues after the highest number of the current sequence. */
 export function addStep(
   doc: Doc,
-  step: Pick<StepObject, "id" | "at" | "color" | "size" | "digits" | "shape">,
+  step: Pick<StepObject, "id" | "at" | "color" | "size" | "digits" | "shape" | "look">,
 ): Doc {
   const sequence = doc.sequenceStarts.length - 1;
   const numbers = numbersOf(doc, sequence);

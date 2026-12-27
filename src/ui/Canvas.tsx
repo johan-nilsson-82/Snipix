@@ -213,7 +213,15 @@ export function Canvas(props: Props) {
     const { color, stroke: size } = style;
     if (tool === "step") {
       onCommit((d) =>
-        addStep(d, { id, at, color, size: style.step, digits: style.digits, shape: style.shape }),
+        addStep(d, {
+          id,
+          at,
+          color,
+          size: style.step,
+          digits: style.digits,
+          shape: style.shape,
+          look: style.stepLook,
+        }),
       );
       onSelect(id);
       return;

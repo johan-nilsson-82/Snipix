@@ -40,7 +40,8 @@ more can be added in the Windows language settings. Windows only.
 Arrows can have a different head at each end; choose them under **Start** and **End** at the top.
 
 Click a number to select it, drag a corner to resize it, or right-click it to type another number.
-**Number size** at the top changes only the digits. Right-clicking works on every annotation.
+**Number size** at the top changes only the digits. **Style** gives the marker a soft shadow, a white
+ring, a raised look, or keeps it flat. Right-clicking works on every annotation.
 
 The strip at the bottom shows saved screenshots, newest first; click one to open it,
 or drag it onto the open picture to insert it as a layer. **All** (or `G`) opens a gallery of every

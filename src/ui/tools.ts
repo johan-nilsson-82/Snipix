@@ -6,6 +6,7 @@ import type {
   FontStyle,
   Highlighter,
   RedactLook,
+  StepLook,
   StepShape,
 } from "../core/types";
 import type { IconName } from "./Icon";
@@ -37,6 +38,13 @@ export const TOOLS: { id: Tool & IconName; label: string; key: string }[] = [
   { id: "ocr", label: "Copy text from the picture", key: "x" },
 ];
 
+export const STEP_LOOKS: Record<StepLook, string> = {
+  shadow: "Shadow",
+  ring: "White ring",
+  raised: "Raised",
+  flat: "Flat",
+};
+
 /** Style for the next annotation; sizes are image pixels. */
 export interface Style extends FontStyle, BubbleStyle {
   color: string;
@@ -53,6 +61,7 @@ export interface Style extends FontStyle, BubbleStyle {
   end: ArrowHead;
   headSize: number;
   shape: StepShape;
+  stepLook: StepLook;
   /** Tag of the language text is read in; empty for the best guess. */
   language: string;
   /** Copy pictures with a drop shadow. */
@@ -76,6 +85,7 @@ export const DEFAULT_STYLE: Style = {
   shape: "circle",
   language: "",
   shadow: true,
+  stepLook: "shadow",
   ...DEFAULT_FONT,
   bubble: "none",
   fill: "#ffffff",

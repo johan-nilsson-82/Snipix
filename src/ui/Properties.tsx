@@ -16,6 +16,7 @@ import {
   type Doc,
   type Highlighter,
   type RedactLook,
+  type StepLook,
   type StepShape,
 } from "../core/types";
 import type { TextLanguage } from "../platform/api";
@@ -28,6 +29,7 @@ import {
   HEAD_LABELS,
   LOOKS,
   SIZE_LIMITS,
+  STEP_LOOKS,
   type Style,
   sizeKey,
   type Tool,
@@ -291,6 +293,22 @@ export function Properties(props: Props) {
       )}
       {type === "step" && (
         <>
+          <label>
+            Style
+            <select
+              value={selected?.type === "step" ? selected.look : style.stepLook}
+              onChange={(e) => {
+                const stepLook = e.target.value as StepLook;
+                change("look", { stepLook }, { look: stepLook });
+              }}
+            >
+              {Object.entries(STEP_LOOKS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
           <label>
             Shape
             <select

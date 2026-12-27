@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { createCanvas } from "@napi-rs/canvas";
 import { paintedBounds, setTextMeasure } from "../src/core/bounds";
 import { addObject, addStep, createDoc, reorder, viewRect } from "../src/core/doc";
@@ -17,6 +17,8 @@ import {
   type ArrowHead,
   type Doc,
   type RedactLook,
+  type StepLook,
+  type StepObject,
 } from "../src/core/types";
 
 /** Every pixel has a unique color, so any offset or resampling is visible. */
@@ -166,6 +168,7 @@ test("step markers are filled around their center", () => {
     size: 20,
     digits: 100,
     shape: "square",
+    look: "flat",
   });
   expect(render(doc)(83, 50)).toEqual([255, 0, 0, 255]);
   expect(render(doc)(79, 50)).toEqual([79, 50, 40, 255]);
@@ -181,6 +184,7 @@ test("the number size changes the digits but not the marker", () => {
         size: 40,
         digits,
         shape: "square",
+        look: "flat",
       }),
     );
     let count = 0;
@@ -190,6 +194,52 @@ test("the number size changes the digits but not the marker", () => {
   };
   expect(white(150).count).toBeGreaterThan(white(60).count * 3);
   expect(white(150).edge).toEqual(white(60).edge);
+});
+
+describe("number styles", () => {
+  const marker = (look: StepLook, x = 100) =>
+    addStep(base, {
+      id: "s",
+      at: { x, y: 50 },
+      color: "#ff0000",
+      size: 20,
+      digits: 100,
+      shape: "circle",
+      look,
+    });
+
+  test("only the flat one has no shadow", () => {
+    const untouched = [100, 74, 40, 255];
+    expect(render(marker("flat"))(100, 74)).toEqual(untouched);
+    for (const look of ["shadow", "ring", "raised"] as const) {
+      expect(render(marker(look))(100, 74)[1]).toBeLessThan(64);
+    }
+  });
+
+  test("the ring is white and the rest keeps its color", () => {
+    expect(render(marker("ring"))(81, 50)).toEqual([255, 255, 255, 255]);
+    expect(render(marker("ring"))(86, 50)).toEqual([255, 0, 0, 255]);
+    expect(render(marker("shadow"))(82, 50)).toEqual([255, 0, 0, 255]);
+  });
+
+  test("a shadow has the same size at every zoom", () => {
+    const dark = (zoom: number) => {
+      const ctx = createCanvas(200 * zoom, 100 * zoom).getContext("2d");
+      ctx.scale(zoom, zoom);
+      drawObject(ctx as unknown as Context, marker("shadow").objects[0] as StepObject, images);
+      return ctx.getImageData(100 * zoom, 76 * zoom, 1, 1).data[3] ?? 0;
+    };
+    expect(dark(1)).toBeGreaterThan(20);
+    expect(Math.abs(dark(1) - dark(4))).toBeLessThan(12);
+  });
+
+  test("a shadow does not enlarge the picture, unless the marker does", () => {
+    expect(viewRect(marker("shadow", 179))).toEqual(viewRect(base));
+    const out = viewRect(marker("shadow", 190));
+    expect(out.width).toBeGreaterThan(viewRect(marker("flat", 190)).width + 8);
+    const at = render(marker("shadow", 190));
+    expect(at(out.width - 1, 53)[3]).toBeLessThan(12);
+  });
 });
 
 test("a document survives JSON", () => {
@@ -219,7 +269,16 @@ test("the bounds match what is really painted", () => {
     { ...style, type: "highlight", box },
     { ...style, ...font, ...plain, type: "text", at: a, text: "fjord", size: 60 },
     { ...style, ...font, ...plain, type: "text", at: a, text: "jf\nÅgf", size: 60, italic: true },
-    { ...style, type: "step", at: a, digits: 100, shape: "square", sequence: 0, n: 1 },
+    {
+      ...style,
+      type: "step",
+      at: a,
+      digits: 100,
+      shape: "square",
+      look: "flat",
+      sequence: 0,
+      n: 1,
+    },
   ];
   for (const head of ARROW_HEADS) {
     for (const b of [

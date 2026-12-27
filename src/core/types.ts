@@ -20,6 +20,7 @@ export const ARROW_HEADS = [
 ] as const;
 export type ArrowHead = (typeof ARROW_HEADS)[number];
 export type StepShape = "circle" | "square";
+export type StepLook = "shadow" | "ring" | "raised" | "flat";
 
 interface Base {
   id: string;
@@ -107,6 +108,7 @@ export interface StepObject extends Base {
   size: number;
   digits: number;
   shape: StepShape;
+  look: StepLook;
   sequence: number;
   n: number;
 }

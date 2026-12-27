@@ -7,6 +7,8 @@ import {
   LINE_HEIGHT,
   openHeadTip,
   paintedBounds,
+  STEP_SHADOW,
+  shadowBounds,
   textFont,
 } from "./bounds";
 import { contentRect, viewRect } from "./doc";
@@ -84,7 +86,7 @@ export function drawRedaction(ctx: Context, object: RedactObject, doc: Doc, imag
   const index = doc.objects.findIndex((o) => o.id === object.id);
   const below = doc.objects
     .slice(0, index < 0 ? undefined : index)
-    .filter((o) => intersects(paintedBounds(o), area));
+    .filter((o) => intersects(shadowBounds(o) ?? paintedBounds(o), area));
   let patch = patches.get(object);
   if (
     !patch ||
@@ -310,21 +312,50 @@ function drawHead(ctx: Context, head: ArrowHead, length: number, size: number): 
   }
 }
 
-function drawStep(ctx: Context, { at, size, digits, shape, color, n }: StepObject) {
+function drawStep(ctx: Context, step: StepObject) {
+  const { at, size, digits, look, color, n } = step;
+  ctx.save();
+  if (look !== "flat") {
+    // Shadows ignore the zoom of the canvas, so it is applied here.
+    const { a, b } = ctx.getTransform();
+    const scale = Math.hypot(a, b) * size;
+    ctx.shadowColor = STEP_SHADOW.color;
+    ctx.shadowBlur = STEP_SHADOW.blur * scale;
+    ctx.shadowOffsetX = STEP_SHADOW.x * scale;
+    ctx.shadowOffsetY = STEP_SHADOW.y * scale;
+  }
+  if (look === "ring") ctx.fillStyle = "#ffffff";
+  fillMarker(ctx, step, size);
+  ctx.restore();
+
+  if (look === "ring") fillMarker(ctx, step, size * 0.86);
+  if (look === "raised") {
+    const light = ctx.createLinearGradient(0, at.y - size, 0, at.y + size);
+    light.addColorStop(0, "rgba(255, 255, 255, 0.28)");
+    light.addColorStop(0.5, "rgba(255, 255, 255, 0)");
+    light.addColorStop(1, "rgba(0, 0, 0, 0.18)");
+    ctx.fillStyle = light;
+    fillMarker(ctx, step, size);
+  }
+
   const label = String(n);
-  ctx.beginPath();
-  if (shape === "circle") ctx.arc(at.x, at.y, size, 0, Math.PI * 2);
-  else ctx.roundRect(at.x - size, at.y - size, size * 2, size * 2, size * 0.25);
-  ctx.fill();
   ctx.fillStyle = readableOn(color);
   const fit = [1.15, 1.15, 0.8, 0.62][label.length - 1] ?? 0.5;
-  ctx.font = textFont((size * fit * digits) / 100);
+  const room = look === "ring" ? 0.9 : 1;
+  ctx.font = textFont((size * fit * room * digits) / 100);
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
   // Center the digits themselves rather than the font's line box.
   const box = ctx.measureText(label);
   const offset = (box.actualBoundingBoxAscent - box.actualBoundingBoxDescent) / 2;
   ctx.fillText(label, at.x, at.y + offset);
+}
+
+function fillMarker(ctx: Context, { at, shape }: StepObject, size: number) {
+  ctx.beginPath();
+  if (shape === "circle") ctx.arc(at.x, at.y, size, 0, Math.PI * 2);
+  else ctx.roundRect(at.x - size, at.y - size, size * 2, size * 2, size * 0.25);
+  ctx.fill();
 }
 
 export function readableOn(color: string): "#ffffff" | "#1a1a1a" {

@@ -153,7 +153,18 @@ function arrowBounds(arrow: ArrowObject): Rect {
 export const openHeadTip = (length: number, size: number) =>
   -Math.min(size / 2 / Math.sin(Math.atan2(HEAD_WIDTH, 1)), length / 2);
 
-/** Everything an annotation paints, including line width and arrow heads. */
+/** Shadow under a number, relative to the size of its marker. */
+export const STEP_SHADOW = { x: 0.08, y: 0.16, blur: 0.5, color: "rgba(0, 0, 0, 0.55)" };
+
+/** The soft shadow around a number, or null without one. */
+export function shadowBounds(object: Annotation): Rect | null {
+  if (object.type !== "step" || object.look === "flat") return null;
+  const { at, size } = object;
+  const { x, y, blur } = STEP_SHADOW;
+  return around([{ x: at.x + x * size, y: at.y + y * size, r: size * (1 + blur) }]);
+}
+
+/** Everything an annotation paints, including line width and arrow heads, but not a shadow. */
 export function paintedBounds(object: Annotation): Rect {
   switch (object.type) {
     case "arrow":
