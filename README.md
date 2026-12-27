@@ -19,8 +19,8 @@ See [docs/PROGRESS.md](docs/PROGRESS.md) for what has been tested.
 | Select by keyboard | Arrows, `Space` to start, arrows, `Enter` |
 | Magnifier zoom | `+` / `-` or `Ctrl`+wheel |
 | Whole display | `Ctrl+A` |
-| Record a video | **Record** or the tray menu, then choose a window, a part or a region. Windows only |
-| Stop recording | **Stop** on the small bar, the capture shortcut, or the tray menu |
+| Record a video | `Ctrl+Shift+R` (change it in Settings), **Record** or the tray menu, then choose a window, a part or a region. Windows only |
+| Stop recording | **Stop** on the small bar, either shortcut, or the tray menu |
 | Save changes | `Ctrl+S` updates the same file, `Ctrl+Alt+S` saves as a new one |
 
 Text has a font, bold, italic and underline. **Bubble** puts it in a cartoon or square speech bubble;

@@ -16,6 +16,7 @@ export interface Capabilities {
 
 export interface Settings {
   shortcut: string;
+  videoShortcut: string;
   delaySeconds: number;
   includeCursor: boolean;
   onboarded: boolean;

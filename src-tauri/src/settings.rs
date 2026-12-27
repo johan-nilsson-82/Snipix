@@ -9,6 +9,7 @@ use crate::error::{AppError, AppResult};
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
     pub shortcut: String,
+    pub video_shortcut: String,
     pub delay_seconds: u64,
     pub include_cursor: bool,
     pub onboarded: bool,
@@ -24,6 +25,8 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             shortcut: "CommandOrControl+Shift+S".into(),
+            // Not V: many programs paste without formatting with that.
+            video_shortcut: "CommandOrControl+Shift+R".into(),
             delay_seconds: 0,
             include_cursor: false,
             onboarded: false,

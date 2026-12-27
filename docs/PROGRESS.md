@@ -56,6 +56,8 @@ through the WebView2 debugging port.
   and with the one in Windows (used for sizes the card refuses, such as 64×64).
 - Video sizes 750×150 (from 751×151), 64×64, 700×70, and 300×200 on the 100% display; 40×40 is refused. 26 short
   recordings in a row, stopped by the bar and by starting a capture. Quitting while recording left a finished file.
+- Separate shortcuts for captures and videos, set in Settings and pressed as real keys. Equal shortcuts and one
+  held by another program are refused, and the previous ones keep working.
 - Playing in Snipix, thumbnails, and Copy file (the clipboard held the file).
 - Installer, run silently with a renamed test build: install, start from the Start menu, upgrade from
   0.1.0 to 0.2.0 while running, uninstall. Settings survived; files, shortcuts and login entry were removed.

@@ -32,10 +32,11 @@ pub fn get_settings(state: State<AppState>) -> Settings {
 pub async fn set_settings(app: AppHandle, settings: Settings) -> AppResult<Settings> {
     let state = app.state::<AppState>();
     let previous = state.settings.lock().unwrap().clone();
-    if settings.shortcut != previous.shortcut {
-        if let Err(error) = shortcut::register(&app, &settings.shortcut) {
-            // Keep the old shortcut working when the new one is refused.
-            let _ = shortcut::register(&app, &previous.shortcut);
+    if settings.shortcut != previous.shortcut || settings.video_shortcut != previous.video_shortcut
+    {
+        if let Err(error) = shortcut::register(&app, &settings) {
+            // Keep the old shortcuts working when a new one is refused.
+            let _ = shortcut::register(&app, &previous);
             return Err(error);
         }
     }

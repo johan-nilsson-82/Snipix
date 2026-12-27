@@ -41,30 +41,23 @@ export function SettingsDialog(props: {
 
   return (
     <Dialog title="Settings" onClose={props.onClose}>
-      <label className="row">
-        <span>Capture shortcut</span>
-        <input
-          readOnly
-          disabled={!capabilities.globalShortcut}
-          value={draft.shortcut ? displayShortcut(draft.shortcut, capabilities.os) : "Off"}
-          onKeyDown={(e) => {
-            if (e.key === "Tab" || e.key === "Escape") return;
-            e.preventDefault();
-            if (e.key === "Backspace" || e.key === "Delete") return set({ shortcut: "" });
-            const shortcut = acceleratorFrom(e.nativeEvent);
-            if (shortcut) set({ shortcut });
-          }}
-          onKeyUp={(e) => {
-            // Windows reports Print Screen only when the key is released.
-            if (e.key !== "PrintScreen") return;
-            const shortcut = acceleratorFrom(e.nativeEvent);
-            if (shortcut) set({ shortcut });
-          }}
+      <ShortcutField
+        label="Capture shortcut"
+        value={draft.shortcut}
+        capabilities={capabilities}
+        onChange={(shortcut) => set({ shortcut })}
+      />
+      {capabilities.video && (
+        <ShortcutField
+          label="Video shortcut"
+          value={draft.videoShortcut}
+          capabilities={capabilities}
+          onChange={(videoShortcut) => set({ videoShortcut })}
         />
-      </label>
+      )}
       <p className="hint">
         {capabilities.globalShortcut
-          ? "Click the field and press the keys. Backspace turns the shortcut off."
+          ? "Click a field and press the keys. Backspace turns the shortcut off."
           : "Global shortcuts are not available in this desktop session."}
       </p>
       <label className="row">
@@ -126,5 +119,37 @@ export function SettingsDialog(props: {
         </button>
       </div>
     </Dialog>
+  );
+}
+
+function ShortcutField(props: {
+  label: string;
+  value: string;
+  capabilities: Capabilities;
+  onChange: (shortcut: string) => void;
+}) {
+  const { capabilities, value, onChange } = props;
+  return (
+    <label className="row">
+      <span>{props.label}</span>
+      <input
+        readOnly
+        disabled={!capabilities.globalShortcut}
+        value={value ? displayShortcut(value, capabilities.os) : "Off"}
+        onKeyDown={(e) => {
+          if (e.key === "Tab" || e.key === "Escape") return;
+          e.preventDefault();
+          if (e.key === "Backspace" || e.key === "Delete") return onChange("");
+          const shortcut = acceleratorFrom(e.nativeEvent);
+          if (shortcut) onChange(shortcut);
+        }}
+        onKeyUp={(e) => {
+          // Windows reports Print Screen only when the key is released.
+          if (e.key !== "PrintScreen") return;
+          const shortcut = acceleratorFrom(e.nativeEvent);
+          if (shortcut) onChange(shortcut);
+        }}
+      />
+    </label>
   );
 }

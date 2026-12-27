@@ -50,8 +50,7 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle();
             let settings = settings::load(handle);
-            let shortcut = settings.shortcut.clone();
-            let start_at_login = settings.autostart;
+            let initial = settings.clone();
             app.manage(AppState {
                 provider: Box::new(XcapProvider),
                 sessions: Sessions::default(),
@@ -61,8 +60,8 @@ pub fn run() {
                 startup_error: Mutex::new(None),
                 unsaved: Mutex::new(false),
             });
-            let problem = shortcut::register(handle, &shortcut)
-                .and_then(|()| autostart::startup(handle, start_at_login))
+            let problem = shortcut::register(handle, &initial)
+                .and(autostart::startup(handle, initial.autostart))
                 .err();
             // At login stay in the tray, unless something needs attention.
             let show = problem.is_some() || !autostart::started_at_login();

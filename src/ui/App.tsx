@@ -364,10 +364,10 @@ export function App() {
     };
   }, []);
 
-  const shortcut =
-    settings?.shortcut && capabilities?.globalShortcut
-      ? displayShortcut(settings.shortcut, capabilities.os)
-      : null;
+  const shown = (keys?: string) =>
+    keys && capabilities?.globalShortcut ? displayShortcut(keys, capabilities.os) : null;
+  const shortcut = shown(settings?.shortcut);
+  const videoShortcut = capabilities?.video ? shown(settings?.videoShortcut) : null;
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: drop target; Insert offers the same by keyboard
@@ -555,7 +555,13 @@ export function App() {
           <p>
             {shortcut ? (
               <>
-                Press <kbd>{shortcut}</kbd> anywhere, or use the buttons above.
+                Press <kbd>{shortcut}</kbd> anywhere
+                {videoShortcut && (
+                  <>
+                    , <kbd>{videoShortcut}</kbd> to record a video
+                  </>
+                )}
+                , or use the buttons above.
               </>
             ) : (
               "Use the buttons above or the tray icon."
