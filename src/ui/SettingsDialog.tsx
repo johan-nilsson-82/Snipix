@@ -67,6 +67,14 @@ export function SettingsDialog(props: {
           ? "Click the field and press the keys. Backspace turns the shortcut off."
           : "Global shortcuts are not available in this desktop session."}
       </p>
+      <label className="row">
+        <span>Start in the background when I sign in</span>
+        <input
+          type="checkbox"
+          checked={draft.autostart}
+          onChange={(e) => set({ autostart: e.target.checked })}
+        />
+      </label>
       <div className="row">
         <span>Save screenshots in</span>
         <button type="button" onClick={chooseFolder}>

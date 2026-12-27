@@ -22,6 +22,7 @@ export interface Settings {
   saveDir: string | null;
   /** Fine-tune the selection instead of saving on mouse release. */
   adjustSelection: boolean;
+  autostart: boolean;
 }
 
 export type CaptureMode = "region" | "display";

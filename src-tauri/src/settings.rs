@@ -16,6 +16,8 @@ pub struct Settings {
     pub save_dir: Option<PathBuf>,
     /// Keep the selection open for fine adjustment instead of saving on release.
     pub adjust_selection: bool,
+    /// Start in the tray at login, so the shortcut is always available.
+    pub autostart: bool,
 }
 
 impl Default for Settings {
@@ -27,6 +29,7 @@ impl Default for Settings {
             onboarded: false,
             save_dir: None,
             adjust_selection: false,
+            autostart: true,
         }
     }
 }

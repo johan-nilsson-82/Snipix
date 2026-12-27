@@ -1,3 +1,4 @@
+mod autostart;
 mod capture;
 mod commands;
 mod error;
@@ -36,11 +37,13 @@ pub fn run() {
             session::show_main(app)
         }))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(autostart::plugin())
         .plugin(shortcut::plugin())
         .setup(|app| {
             let handle = app.handle();
             let settings = settings::load(handle);
             let shortcut = settings.shortcut.clone();
+            let start_at_login = settings.autostart;
             app.manage(AppState {
                 provider: Box::new(XcapProvider),
                 sessions: Sessions::default(),
@@ -49,10 +52,18 @@ pub fn run() {
                 startup_error: Mutex::new(None),
                 unsaved: Mutex::new(false),
             });
-            if let Err(error) = shortcut::register(handle, &shortcut) {
+            let problem = shortcut::register(handle, &shortcut)
+                .and_then(|()| autostart::startup(handle, start_at_login))
+                .err();
+            // At login stay in the tray, unless something needs attention.
+            let show = problem.is_some() || !autostart::started_at_login();
+            if let Some(error) = problem {
                 *app.state::<AppState>().startup_error.lock().unwrap() = Some(error);
             }
             build_tray(handle)?;
+            if show {
+                session::show_main(handle);
+            }
             Ok(())
         })
         .on_window_event(|window, event| {

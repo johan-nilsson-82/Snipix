@@ -7,6 +7,7 @@ use tauri::{
 use tauri_plugin_dialog::DialogExt;
 
 use crate::{
+    autostart,
     capture::Capabilities,
     error::{AppError, AppResult},
     output,
@@ -35,6 +36,9 @@ pub async fn set_settings(app: AppHandle, settings: Settings) -> AppResult<Setti
             let _ = shortcut::register(&app, &previous.shortcut);
             return Err(error);
         }
+    }
+    if settings.autostart != previous.autostart {
+        autostart::apply(&app, settings.autostart)?;
     }
     settings::store(&app, &settings)?;
     *state.settings.lock().unwrap() = settings.clone();
