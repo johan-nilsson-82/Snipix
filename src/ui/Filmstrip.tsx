@@ -6,6 +6,12 @@ import { captureTitle, Thumbnail } from "./Thumbnail";
 /** Drag type carrying a capture's file name from the strip to the editor. */
 export const CAPTURE_DRAG = "application/x-snipix-capture";
 
+const HINTS: Record<SavedCapture["kind"], string> = {
+  image: "Click to open, or drag onto the picture to insert",
+  video: "Click to play",
+  text: "Click to open",
+};
+
 /** Older captures are only in the gallery, which keeps the strip light. */
 const LIMIT = 100;
 
@@ -50,11 +56,7 @@ export function Filmstrip(props: {
           <button
             type="button"
             key={capture.path}
-            title={
-              capture.kind === "video"
-                ? `${capture.path}\nClick to play`
-                : `${capture.path}\nClick to open, or drag onto the picture to insert`
-            }
+            title={`${capture.path}\n${HINTS[capture.kind]}`}
             draggable={capture.kind === "image"}
             onDragStart={(e) => {
               e.dataTransfer.setData(CAPTURE_DRAG, capture.name);

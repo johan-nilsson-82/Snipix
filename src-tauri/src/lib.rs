@@ -112,6 +112,8 @@ pub fn run() {
             commands::delete_captures,
             commands::text_languages,
             commands::read_text,
+            commands::save_text,
+            commands::open_text,
             commands::copy_text,
             commands::set_unsaved,
             commands::quit,

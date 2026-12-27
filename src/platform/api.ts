@@ -1,5 +1,6 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
+import type { Word } from "../core/layout";
 import type { Point, Rect } from "../core/types";
 import { type Pixels, pack, unpack } from "./images";
 
@@ -28,7 +29,7 @@ export interface Settings {
 }
 
 export interface SavedCapture {
-  kind: "image" | "video";
+  kind: "image" | "video" | "text";
   name: string;
   path: string;
   modified: number;
@@ -80,8 +81,12 @@ export const api = {
   deleteCaptures: (names: string[]) => invoke("delete_captures", { names }),
   /** Best guess first; empty where text cannot be read. */
   textLanguages: () => invoke<TextLanguage[]>("text_languages"),
+  /** Every word with its place, once for each time the picture was read. */
   readText: (pixels: Pixels, language: string) =>
-    invoke<string>("read_text", pack(pixels), { headers: { language } }),
+    invoke<Word[][]>("read_text", pack(pixels), { headers: { language } }),
+  /** Without a name the text gets the next free number. Returns its path. */
+  saveText: (text: string, name?: string) => invoke<string>("save_text", { text, name }),
+  openText: (name: string) => invoke<string>("open_text", { name }),
   copyText: (text: string) => invoke("copy_text", { text }),
   chooseFolder: () => invoke<string | null>("choose_folder"),
   setUnsaved: (unsaved: boolean) => invoke("set_unsaved", { unsaved }),

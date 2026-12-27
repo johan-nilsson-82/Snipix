@@ -261,7 +261,7 @@ pub async fn delete_captures(
     let (owner, _) = (0, window);
     in_background(move || recycle::recycle(&files, owner))
         .await?
-        .map_err(|e| AppError::File(format!("The pictures could not be deleted: {e}")))
+        .map_err(|e| AppError::File(format!("The files could not be deleted: {e}")))
 }
 
 /// Languages text can be read in; empty where that is not possible.
@@ -272,7 +272,7 @@ pub async fn text_languages() -> AppResult<Vec<ocr::Language>> {
 
 /// The image is the request body, the language tag a header.
 #[tauri::command]
-pub async fn read_text(request: Request<'_>) -> AppResult<String> {
+pub async fn read_text(request: Request<'_>) -> AppResult<Vec<Vec<ocr::Word>>> {
     let image = output::unpack(request_bytes(&request)?)?;
     let language = request.headers().get("language");
     let language = language
@@ -282,6 +282,17 @@ pub async fn read_text(request: Request<'_>) -> AppResult<String> {
     in_background(move || ocr::read(&image, &language))
         .await?
         .map_err(|e| AppError::Capture(format!("The text could not be read: {e}")))
+}
+
+/// Without a name the text gets the next free number.
+#[tauri::command]
+pub async fn save_text(app: AppHandle, name: Option<String>, text: String) -> AppResult<PathBuf> {
+    output::save_text(&save_folder(&app)?, name.as_deref(), &text)
+}
+
+#[tauri::command]
+pub async fn open_text(app: AppHandle, name: String) -> AppResult<String> {
+    output::read_text(&save_folder(&app)?, &name)
 }
 
 #[tauri::command]

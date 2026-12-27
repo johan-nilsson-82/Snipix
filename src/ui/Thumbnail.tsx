@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { fromText, type Grid, isTable } from "../core/layout";
 import { api, type SavedCapture } from "../platform/api";
 import { paint } from "../platform/images";
 
@@ -33,6 +34,13 @@ export function Thumbnail({ capture }: { capture: SavedCapture }) {
     queue = queue.then(async () => {
       if (!live) return;
       // A damaged or just deleted file keeps an empty frame with its name.
+      if (kind === "text") {
+        const text = await api.openText(name).catch(() => null);
+        if (!live || text === null || !ref.current) return;
+        drawSheet(ref.current, fromText(text));
+        shown.current = modified;
+        return;
+      }
       const pixels = await api.thumbnail(name).catch(() => null);
       if (!live || !pixels || !ref.current) return;
       paint(ref.current, pixels);
@@ -41,8 +49,44 @@ export function Thumbnail({ capture }: { capture: SavedCapture }) {
     return () => {
       live = false;
     };
-  }, [visible, name, modified]);
+  }, [visible, kind, name, modified]);
 
   const picture = <canvas ref={ref} width={120} height={75} />;
   return kind === "video" ? <span className="video-thumbnail">{picture}</span> : picture;
+}
+
+/** The start of a text on a white page, with lines between the cells of a table. */
+function drawSheet(canvas: HTMLCanvasElement, grid: Grid) {
+  const [width, height, line] = [320, 200, 20];
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, width, height);
+  ctx.font = '13px "Segoe UI", system-ui, sans-serif';
+  ctx.textBaseline = "middle";
+  const rows = grid.slice(0, height / line);
+  const table = isTable(grid);
+  ctx.strokeStyle = "#c9d1d3";
+  let x = 0;
+  for (let column = 0; x < width && column < (grid[0]?.length ?? 0); column++) {
+    const texts = rows.map((row) => row[column] ?? "");
+    const widest = Math.max(...texts.map((t) => ctx.measureText(t).width));
+    const cell = table ? Math.min(160, Math.max(24, widest) + 12) : 24;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, 0, table ? cell : width, height);
+    ctx.clip();
+    ctx.fillStyle = "#1a1a1a";
+    texts.forEach((t, row) => {
+      ctx.fillText(t, x + 6, (row + 0.5) * line);
+    });
+    ctx.restore();
+    x += cell;
+    if (table) ctx.strokeRect(x + 0.5, -1, 0, rows.length * line + 1);
+  }
+  for (let row = 1; table && row <= rows.length; row++) {
+    ctx.strokeRect(-1, row * line + 0.5, x + 1, 0);
+  }
 }

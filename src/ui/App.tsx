@@ -9,6 +9,7 @@ import {
   reorder,
   viewRect,
 } from "../core/doc";
+import { arrange, combine, isTable, toText } from "../core/layout";
 import { drawShadowed, type ImageSource, renderDoc, shadowMargin } from "../core/render";
 import type { Doc, Point, Rect } from "../core/types";
 import { emptyWorkspace, imagesOf, isUnsaved, type Tab, workspaceReducer } from "../core/workspace";
@@ -79,7 +80,7 @@ export function App() {
   const [capabilities, setCapabilities] = useState<Capabilities | null>(null);
   const [languages, setLanguages] = useState<TextLanguage[]>([]);
   const [video, setVideo] = useState<SavedCapture | null>(null);
-  const [readText, setReadText] = useState<string | null>(null);
+  const [text, setText] = useState<{ item: SavedCapture; message: string } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const counter = useRef(0);
 
@@ -154,6 +155,7 @@ export function App() {
   const openCapture = (capture: SavedCapture) =>
     attempt(async () => {
       if (capture.kind === "video") return setVideo(capture);
+      if (capture.kind === "text") return setText({ item: capture, message: "" });
       const open = workspace.tabs.find((t) => t.path === capture.path);
       if (open) {
         dispatch({ type: "activate", id: open.id });
@@ -247,10 +249,21 @@ export function App() {
     attempt(async () => {
       if (!tab) return;
       const pixels = exportDoc(area ? { ...tab.doc, crop: area } : tab.doc)[1]();
-      const text = await api.readText(pixels, textLanguage(style, languages));
-      if (!text) return setNotice({ text: "No text was found there." });
-      await api.copyText(text);
-      setReadText(text);
+      setNotice({ text: "Reading the text…" });
+      const words = combine(await api.readText(pixels, textLanguage(style, languages)));
+      const grid = arrange(words);
+      if (grid.length === 0) return setNotice({ text: "No text was found there." });
+      const path = await api.saveText(toText(grid));
+      const list = await api.listCaptures();
+      setCaptures(list);
+      const item = list.find((c) => c.path === path);
+      const paste = isTable(grid) ? " Paste it into Excel to get the same columns." : "";
+      const message = await api.copyText(toText(grid)).then(
+        () => `Copied, and saved in the gallery.${paste}`,
+        (e) => `Saved in the gallery. ${errorMessage(e)}`,
+      );
+      setNotice(null);
+      if (item) setText({ item, message });
     });
 
   const paste = () => attempt(async () => insertImage(fromPixels(await api.pasteImage())));
@@ -622,11 +635,13 @@ export function App() {
 
       {video && <VideoDialog key={video.path} video={video} onClose={() => setVideo(null)} />}
 
-      {readText !== null && (
+      {text && (
         <TextDialog
-          text={readText}
-          onCopy={(text) => attempt(() => api.copyText(text))}
-          onClose={() => setReadText(null)}
+          key={text.item.path}
+          item={text.item}
+          message={text.message}
+          onSaved={refreshCaptures}
+          onClose={() => setText(null)}
         />
       )}
 

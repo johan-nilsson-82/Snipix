@@ -101,6 +101,7 @@ pub fn write_png(image: &RgbaImage, path: &Path) -> AppResult<()> {
 pub enum Kind {
     Image,
     Video,
+    Text,
 }
 
 impl Kind {
@@ -108,18 +109,19 @@ impl Kind {
         match self {
             Kind::Image => format!("image{number}.png"),
             Kind::Video => format!("video{number}.mp4"),
+            Kind::Text => format!("text{number}.txt"),
         }
     }
 
-    /// Kind and number for `image12.png` or `video3.mp4`; `None` for any other name.
+    /// Kind and number for a name like `image12.png`; `None` for any other name.
     fn parse(name: &str) -> Option<(Kind, u32)> {
         let name = name.to_lowercase();
-        let (kind, number) = match name.strip_suffix(".png") {
-            Some(name) => (Kind::Image, name.strip_prefix("image")?),
-            None => (
-                Kind::Video,
-                name.strip_suffix(".mp4")?.strip_prefix("video")?,
-            ),
+        let (name, extension) = name.rsplit_once('.')?;
+        let (kind, number) = match extension {
+            "png" => (Kind::Image, name.strip_prefix("image")?),
+            "mp4" => (Kind::Video, name.strip_prefix("video")?),
+            "txt" => (Kind::Text, name.strip_prefix("text")?),
+            _ => return None,
         };
         Some((kind, number.parse().ok()?))
     }
@@ -142,9 +144,12 @@ pub fn reserve(folder: &Path, kind: Kind) -> AppResult<(File, PathBuf)> {
 
 /// Save under the next free number and return the path.
 pub fn save_numbered(image: &RgbaImage, folder: &Path) -> AppResult<PathBuf> {
-    let png = encode_png(image)?;
-    let (mut file, path) = reserve(folder, Kind::Image)?;
-    match file.write_all(&png) {
+    write_numbered(folder, Kind::Image, &encode_png(image)?)
+}
+
+fn write_numbered(folder: &Path, kind: Kind, contents: &[u8]) -> AppResult<PathBuf> {
+    let (mut file, path) = reserve(folder, kind)?;
+    match file.write_all(contents) {
         Ok(()) => Ok(path),
         Err(e) => {
             drop(file);
@@ -152,6 +157,29 @@ pub fn save_numbered(image: &RgbaImage, folder: &Path) -> AppResult<PathBuf> {
             Err(file_error(&path, e))
         }
     }
+}
+
+/// Update a text, or save a new one under the next free number.
+pub fn save_text(folder: &Path, name: Option<&str>, text: &str) -> AppResult<PathBuf> {
+    // The mark at the start tells Excel that this is UTF-8.
+    let contents = format!(
+        "\u{feff}{}",
+        text.replace("\r\n", "\n").replace('\n', "\r\n")
+    );
+    let Some(name) = name else {
+        return write_numbered(folder, Kind::Text, contents.as_bytes());
+    };
+    let path = capture_path(folder, name, Some(Kind::Text))?;
+    fs::write(&path, contents).map_err(|e| file_error(&path, e))?;
+    Ok(path)
+}
+
+pub fn read_text(folder: &Path, name: &str) -> AppResult<String> {
+    let path = capture_path(folder, name, Some(Kind::Text))?;
+    let bytes = fs::read(&path)
+        .map_err(|e| AppError::File(format!("Could not open {}: {e}", path.display())))?;
+    let text = String::from_utf8_lossy(&bytes);
+    Ok(text.trim_start_matches('\u{feff}').replace("\r\n", "\n"))
 }
 
 fn next_number(folder: &Path, kind: Kind) -> std::io::Result<u64> {
@@ -200,7 +228,7 @@ pub fn list_captures(folder: &Path) -> AppResult<Vec<SavedCapture>> {
             (created, number, capture)
         })
         .collect();
-    // Pictures and videos count separately, so the number alone gives no order.
+    // Each kind counts separately, so the number alone gives no order.
     files.sort_by_key(|(created, number, _)| Reverse((*created, *number)));
     Ok(files.into_iter().map(|(_, _, capture)| capture).collect())
 }
@@ -211,7 +239,7 @@ fn millis(time: std::io::Result<SystemTime>) -> u64 {
         .map_or(0, |d| d.as_millis() as u64)
 }
 
-/// Only `imageN.png` and `videoN.mp4` directly in `folder` are allowed.
+/// Only names that Snipix gives, directly in `folder`, are allowed.
 fn capture_path(folder: &Path, name: &str, only: Option<Kind>) -> AppResult<PathBuf> {
     match Kind::parse(name) {
         Some((kind, _)) if only.is_none_or(|k| k == kind) => Ok(folder.join(name)),
@@ -388,6 +416,22 @@ mod tests {
         assert_eq!(video_path(&dir, "video1.mp4").unwrap(), video);
         assert!(video_path(&dir, "image1.png").is_err());
         assert!(read_capture(&dir, "video1.mp4").is_err());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn texts_are_numbered_and_can_be_changed() {
+        let dir = std::env::temp_dir().join(format!("snipix-text-{}", std::process::id()));
+        let text = "Å\tb\n\t2";
+        let path = save_text(&dir, None, text).unwrap();
+        assert_eq!(path, dir.join("text1.txt"));
+        assert_eq!(fs::read(&path).unwrap(), "\u{feff}Å\tb\r\n\t2".as_bytes());
+        assert_eq!(read_text(&dir, "text1.txt").unwrap(), text);
+        save_text(&dir, Some("text1.txt"), "new").unwrap();
+        assert_eq!(read_text(&dir, "text1.txt").unwrap(), "new");
+        assert!(save_text(&dir, Some("../text1.txt"), "x").is_err());
+        assert!(save_text(&dir, Some("image1.png"), "x").is_err());
+        assert_eq!(list_captures(&dir).unwrap()[0].kind, Kind::Text);
         fs::remove_dir_all(&dir).unwrap();
     }
 

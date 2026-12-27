@@ -34,7 +34,9 @@ The highlighter is a freehand marker (hold Shift for a straight line) or a box; 
 **Black out** for passwords and numbers: pixelated or blurred text can sometimes be guessed. A capture is
 saved right away, so its file still shows everything until you save again.
 
-**Copy text** reads the text you drag over and puts it on the clipboard. Choose the language at the top;
+**Copy text** reads the text you drag over, puts it on the clipboard and saves it in the gallery as
+`text1.txt`, `text2.txt`… Tables open as a sheet with columns that you can correct, and paste into Excel
+as cells. Other text keeps its paragraphs and indents. Check numbers: a sign can be read wrong or missed. Choose the language at the top;
 more can be added in the Windows language settings. Windows only.
 
 Arrows can have a different head at each end; choose them under **Start** and **End** at the top.

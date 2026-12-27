@@ -48,6 +48,9 @@ through the WebView2 debugging port.
   inside a page in Edge. Other programs were not checked one by one.
 - Gallery with 400 pictures. Deleting three of eight put them in the Recycle Bin; the open one without
   changes closed, the edited one stayed open and was saved under a new number.
+- Text with columns, nine drawn pictures of tables, forms, code and prose plus a 4K one: every column was right,
+  two prose columns were read one after the other, and indents became tabs. 293 of 300 cells of the 4K table
+  were exact; the others were dates that lost signs. Opening, correcting and reopening the saved text.
 - Copying text: five lines of English, Swedish and code at 16 to 24 px, dark on light and light on dark,
   with at most one or two wrong characters per picture. A hidden line gave no text.
 - Hiding: pixelate, blur and black out drawn over text, one of them dragged, then saved. The PNG read back
@@ -77,7 +80,7 @@ pixels and layer order.
 - Video: clicking through the frame, recordings longer than a minute, other graphics cards, HDR displays,
   a full disk, the tray menu item, Show in folder, and other video players.
 - Deleting from a drive without a Recycle Bin, where Windows should ask first.
-- Copying text from photos, handwriting or pictures with columns.
+- Copying text from photos, handwriting, or tables in real programs. Pasting the copied columns into Excel.
 - Clicking through the installer's windows, SmartScreen warnings, and a machine without WebView2.
 - macOS and Linux: never compiled or run.
 - Displays left of or above the primary one (only unit tested), and changing displays mid-capture.
@@ -88,6 +91,7 @@ pixels and layer order.
 
 ## Known limitations
 
+- Windows does not find lone digits in a table that has little else, and lines with only a bracket.
 - A selection cannot span two displays.
 - Videos have no sound and no pause, and cannot be trimmed.
 - The number of open Windows handles was about 830 after 3 recordings and 1,760 after 26. Memory did not

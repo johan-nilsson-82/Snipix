@@ -38,8 +38,12 @@
    loses its file name, so saving it cannot overwrite a newer capture with the same number.
 13. **Text recognition is the one in Windows.** It is offline and adds nothing to the download, but
    only knows the languages installed in Windows. It reads the finished picture, so hidden parts
-   cannot be read.
+   cannot be read. It loses some lone digits and decimal signs depending on the size, so the picture is
+   read at several sizes. Later readings may only add what the first one lost.
 14. **Video with what Windows has.** Graphics Capture and Media Foundation make an MP4 without adding a
    video library. The encoder in the graphics card is tried on a few frames first, because some refuse
    a size only after they started. Colors are converted to BT.709 by us: Media Foundation uses BT.601,
    which players then show wrong. The frame and the bar are excluded from capture.
+15. **Columns come from the places of the words.** Wide gaps divide a row, and columns must line up in at
+   least two rows, so ordinary text is not taken for a table. The result is a tab-separated text file:
+   Excel pastes it as cells, and any program can open it.

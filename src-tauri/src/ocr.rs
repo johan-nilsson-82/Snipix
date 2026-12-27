@@ -10,13 +10,24 @@ pub struct Language {
     pub name: String,
 }
 
+/// A word and its place in the picture, in pixels.
+#[derive(Debug, Serialize)]
+pub struct Word {
+    pub text: String,
+    pub line: usize,
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+}
+
 #[cfg(not(windows))]
 pub fn languages() -> Vec<Language> {
     Vec::new()
 }
 
 #[cfg(not(windows))]
-pub fn read(_: &RgbaImage, _: &str) -> Result<String, String> {
+pub fn read(_: &RgbaImage, _: &str) -> Result<Vec<Vec<Word>>, String> {
     Err("Copying text is only available on Windows.".into())
 }
 
@@ -25,6 +36,8 @@ pub use on_windows::{languages, read};
 
 #[cfg(windows)]
 mod on_windows {
+    use std::thread;
+
     use super::*;
     use image::{
         imageops::{resize, FilterType},
@@ -32,10 +45,12 @@ mod on_windows {
     };
     use windows::{
         core::{Result, HSTRING},
+        Foundation::Rect,
         Globalization::Language as WindowsLanguage,
         Graphics::Imaging::{BitmapPixelFormat, SoftwareBitmap},
         Media::Ocr::OcrEngine,
         Storage::Streams::DataWriter,
+        Win32::Foundation::E_FAIL,
     };
 
     /// Installed languages, the one Windows itself would use first.
@@ -58,14 +73,50 @@ mod on_windows {
         languages
     }
 
-    pub fn read(image: &RgbaImage, language: &str) -> std::result::Result<String, String> {
+    /// The recognizer misses lone digits and decimal signs at some sizes and finds
+    /// them at others. The first one is the most reliable for everything else.
+    const SCALES: [f64; 4] = [2.0, 1.5, 2.5, 3.0];
+    /// Pictures with more pixels are read at two sizes only, to save time.
+    const LARGE: u64 = 4_000_000;
+    /// Helps with text that touches the edge.
+    const MARGIN: u32 = 16;
+
+    /// One result for each size the picture was read at.
+    pub fn read(image: &RgbaImage, language: &str) -> std::result::Result<Vec<Vec<Word>>, String> {
         recognize(image, language).map_err(|e| e.message().to_string())
     }
 
-    fn recognize(image: &RgbaImage, language: &str) -> Result<String> {
+    fn recognize(image: &RgbaImage, language: &str) -> Result<Vec<Vec<Word>>> {
         let language = WindowsLanguage::CreateLanguage(&HSTRING::from(language))?;
-        let engine = OcrEngine::TryCreateFromLanguage(&language)?;
-        let gray = prepare(image, OcrEngine::MaxImageDimension()?);
+        let longest = f64::from(image.width().max(image.height()));
+        let limit = f64::from(OcrEngine::MaxImageDimension()? - 2 * MARGIN) / longest;
+        let mut scales = SCALES.map(|scale| scale.min(limit)).to_vec();
+        scales.dedup();
+        if u64::from(image.width()) * u64::from(image.height()) > LARGE {
+            scales.truncate(2);
+        }
+        let gray = to_gray(image);
+        thread::scope(|scope| {
+            let readings: Vec<_> = scales
+                .into_iter()
+                .map(|scale| {
+                    scope.spawn({
+                        let (language, gray) = (&language, &gray);
+                        move || recognize_at(language, gray, scale)
+                    })
+                })
+                .collect();
+            readings
+                .into_iter()
+                .map(|reading| reading.join().unwrap_or_else(|_| Err(E_FAIL.into())))
+                .collect()
+        })
+    }
+
+    fn recognize_at(language: &WindowsLanguage, gray: &GrayImage, scale: f64) -> Result<Vec<Word>> {
+        // One engine can only read one picture at a time.
+        let engine = OcrEngine::TryCreateFromLanguage(language)?;
+        let gray = enlarge(gray, scale);
         let writer = DataWriter::new()?;
         writer.WriteBytes(gray.as_raw())?;
         let bitmap = SoftwareBitmap::CreateCopyFromBuffer(
@@ -75,32 +126,54 @@ mod on_windows {
             gray.height() as i32,
         )?;
         let result = engine.RecognizeAsync(&bitmap)?.join()?;
-        let mut lines = Vec::new();
-        for line in result.Lines()? {
-            lines.push(line.Text()?.to_string_lossy());
+        // Boxes are given as if the picture had been turned to make the text
+        // straight, sometimes by mistake. Turn them back around its center.
+        let angle = result
+            .TextAngle()
+            .and_then(|angle| angle.Value())
+            .unwrap_or(0.0);
+        let (sin, cos) = (angle.to_radians() as f32).sin_cos();
+        let center = (gray.width() as f32 / 2.0, gray.height() as f32 / 2.0);
+        let place = |area: Rect| {
+            let x = area.X + area.Width / 2.0 - center.0;
+            let y = area.Y + area.Height / 2.0 - center.1;
+            (
+                center.0 + x * cos - y * sin - area.Width / 2.0,
+                center.1 + x * sin + y * cos - area.Height / 2.0,
+            )
+        };
+        let mut words = Vec::new();
+        for (number, line) in result.Lines()?.into_iter().enumerate() {
+            for word in line.Words()? {
+                let area = word.BoundingRect()?;
+                let (x, y) = place(area);
+                words.push(Word {
+                    text: word.Text()?.to_string_lossy(),
+                    line: number,
+                    x: (x - MARGIN as f32) / scale as f32,
+                    y: (y - MARGIN as f32) / scale as f32,
+                    width: area.Width / scale as f32,
+                    height: area.Height / scale as f32,
+                });
+            }
         }
-        Ok(lines.join("\n"))
+        Ok(words)
     }
 
-    /// Gray on white, and enlarged: letters on a screen are smaller than the
-    /// recognizer likes. A margin helps with text that touches the edge.
-    fn prepare(image: &RgbaImage, limit: u32) -> GrayImage {
-        const MARGIN: u32 = 16;
-        let gray = GrayImage::from_fn(image.width(), image.height(), |x, y| {
+    /// Transparent parts become white.
+    fn to_gray(image: &RgbaImage) -> GrayImage {
+        GrayImage::from_fn(image.width(), image.height(), |x, y| {
             let [r, g, b, a] = image.get_pixel(x, y).0.map(u32::from);
             let luma = (299 * r + 587 * g + 114 * b) / 1000;
             Luma([((luma * a + 255 * (255 - a)) / 255) as u8])
-        });
-        let longest = image.width().max(image.height());
-        let scale = f64::min(2.0, f64::from(limit - 2 * MARGIN) / f64::from(longest));
+        })
+    }
+
+    /// Letters on a screen are smaller than the recognizer likes.
+    fn enlarge(gray: &GrayImage, scale: f64) -> GrayImage {
         let size = |length: u32| ((f64::from(length) * scale) as u32).max(1);
-        let scaled = resize(
-            &gray,
-            size(gray.width()),
-            size(gray.height()),
-            FilterType::CatmullRom,
-        );
-        let (width, height) = scaled.dimensions();
+        let (width, height) = (size(gray.width()), size(gray.height()));
+        let scaled = resize(gray, width, height, FilterType::CatmullRom);
         GrayImage::from_fn(width + 2 * MARGIN, height + 2 * MARGIN, |x, y| {
             let inside = |v: u32, length: u32| v.saturating_sub(MARGIN).min(length - 1);
             *scaled.get_pixel(inside(x, width), inside(y, height))
