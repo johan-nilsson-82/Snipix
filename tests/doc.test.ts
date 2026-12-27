@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   addObject,
   addStep,
+  contentRect,
   createDoc,
   moveObject,
   placeImage,
@@ -9,7 +10,9 @@ import {
   reorder,
   setSequenceStart,
   setStepNumber,
+  settleObject,
   startSequence,
+  viewRect,
 } from "../src/core/doc";
 import { cropRect, resizeBox, resizeMarker, snapAngle } from "../src/core/geometry";
 import type { Doc } from "../src/core/types";
@@ -136,14 +139,43 @@ describe("layers and geometry", () => {
     expect(p.y).toBeCloseTo(0);
     expect(p.x).toBeCloseTo(Math.hypot(100, 8));
   });
-  test("crop is whole pixels inside the image", () => {
-    expect(cropRect({ x: -5.2, y: 10.4, width: 1000, height: 20.2 }, 400, 300)).toEqual({
+  test("crop is whole pixels inside the picture", () => {
+    const bounds = { x: 0, y: 0, width: 400, height: 300 };
+    expect(cropRect({ x: -5.2, y: 10.4, width: 1000, height: 20.2 }, bounds)).toEqual({
       x: 0,
       y: 10,
       width: 400,
       height: 21,
     });
-    expect(cropRect({ x: 500, y: 0, width: 10, height: 10 }, 400, 300)).toBeNull();
+    expect(cropRect({ x: 500, y: 0, width: 10, height: 10 }, bounds)).toBeNull();
+  });
+});
+
+describe("pictures that stick out", () => {
+  const layer = placeImage(base, "big", { width: 200, height: 100 }, { x: 400.4, y: 0 });
+  const doc = addObject(base, layer);
+
+  test("a dropped image keeps its size and enlarges the picture", () => {
+    expect(layer.box).toEqual({ x: 300, y: -50, width: 200, height: 100 });
+    expect(viewRect(doc)).toEqual({ x: 0, y: -50, width: 500, height: 350 });
+    expect(viewRect(removeObject(doc, layer.id))).toEqual(contentRect(base));
+  });
+  test("moving it back shrinks the picture again", () => {
+    expect(viewRect(moveObject(doc, layer.id, -150.3, 60))).toEqual(contentRect(base));
+    expect(viewRect(moveObject(doc, layer.id, -600, 0)).x).toBe(-300);
+  });
+  test("arrows do not enlarge the picture", () => {
+    expect(viewRect(moveObject(three, "a", -500, 0))).toEqual(contentRect(base));
+  });
+  test("a crop stays until an image is placed outside it", () => {
+    const cropped = { ...doc, crop: { x: 10, y: 10, width: 100, height: 100 } };
+    expect(viewRect(cropped).width).toBe(100);
+    expect(viewRect(settleObject(cropped, layer.id))).toEqual({
+      x: 10,
+      y: -50,
+      width: 490,
+      height: 160,
+    });
   });
 });
 

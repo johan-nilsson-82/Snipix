@@ -7,6 +7,7 @@ import {
   placeImage,
   removeObject,
   reorder,
+  settleObject,
   viewRect,
 } from "../core/doc";
 import { type ImageSource, renderDoc } from "../core/render";
@@ -105,7 +106,11 @@ export function App() {
       const imageId = newId();
       images.set(imageId, image);
       const layer = placeImage(tab.doc, imageId, image, center);
-      dispatch({ type: "commit", id: tab.id, change: (d) => addObject(d, layer) });
+      dispatch({
+        type: "commit",
+        id: tab.id,
+        change: (d) => settleObject(addObject(d, layer), layer.id),
+      });
       setTool("select");
       setSelectedId(layer.id);
     },

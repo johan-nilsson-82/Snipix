@@ -33,6 +33,7 @@ through the WebView2 debugging port.
 
 - Changing a step number and its digit size, continuing from a changed number, and double-click editing.
 - Resizing a number by its corners, right-click menu, and dragging a thumbnail onto the picture.
+- An inserted image that sticks out enlarges the picture; the saved PNG is transparent there.
 - Thumbnail strip: lists saved captures newest first, opens or switches to them without duplicates,
   updates after saving, and drops files deleted elsewhere.
 - Hidden start (`--hidden`): no window, and the shortcut captures and saves from there. The login entry is
@@ -47,6 +48,7 @@ pixels and layer order.
 - Displays left of or above the primary one (only unit tested), and changing displays mid-capture.
 - Tray menu clicks, the quit warning, capture delay, and the crop tool in the running app.
 - Choosing the folder and Save as through their Windows dialogs, and recording Print Screen as shortcut.
+- Copying a picture with transparent parts to other apps.
 - Pasting into common apps such as Word, Slack or a browser.
 
 ## Known limitations

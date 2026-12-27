@@ -82,7 +82,8 @@ export type Annotation =
   | ImageObject;
 
 /**
- * Plain JSON and never mutated. All coordinates are pixels of the base image.
+ * Plain JSON and never mutated. Coordinates are pixels of the base image, whose
+ * top left is 0, 0. Inserted images may lie outside it and enlarge the picture.
  * `objects` is in drawing order, back to front.
  */
 export interface Doc {

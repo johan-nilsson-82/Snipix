@@ -1,4 +1,4 @@
-import { clamp, translate } from "./geometry";
+import { clamp, translate, unionRect } from "./geometry";
 import type { Annotation, Doc, ImageObject, Point, Rect, StepObject } from "./types";
 
 export type NewAnnotation = Annotation extends infer T
@@ -13,9 +13,32 @@ export function createDoc(imageId: string, width: number, height: number): Doc {
   return { imageId, width, height, crop: null, objects: [], sequenceStarts: [1] };
 }
 
-/** The visible, exported part of the base image. */
-export const viewRect = (doc: Doc): Rect =>
-  doc.crop ?? { x: 0, y: 0, width: doc.width, height: doc.height };
+/** The base image plus every inserted image that sticks out of it. */
+export function contentRect(doc: Doc): Rect {
+  let area: Rect = { x: 0, y: 0, width: doc.width, height: doc.height };
+  for (const o of doc.objects) if (o.type === "image") area = unionRect(area, o.box);
+  return area;
+}
+
+/** The visible, exported area. Parts without any image are transparent. */
+export const viewRect = (doc: Doc): Rect => doc.crop ?? contentRect(doc);
+
+/**
+ * Call after placing or changing an object. Images are aligned to whole pixels,
+ * which keeps them sharp, and an existing crop grows to show all of them.
+ */
+export function settleObject(doc: Doc, id: string): Doc {
+  const object = findObject(doc, id);
+  if (object?.type !== "image") return doc;
+  const box = {
+    x: Math.round(object.box.x),
+    y: Math.round(object.box.y),
+    width: Math.max(1, Math.round(object.box.width)),
+    height: Math.max(1, Math.round(object.box.height)),
+  };
+  const crop = doc.crop && unionRect(doc.crop, box);
+  return updateObject({ ...doc, crop }, id, () => ({ ...object, box }));
+}
 
 export const findObject = (doc: Doc, id: string | null) => doc.objects.find((o) => o.id === id);
 
@@ -61,7 +84,10 @@ export function updateObject(
 }
 
 export const moveObject = (doc: Doc, id: string, dx: number, dy: number) =>
-  updateObject(doc, id, (o) => translate(o, dx, dy));
+  settleObject(
+    updateObject(doc, id, (o) => translate(o, dx, dy)),
+    id,
+  );
 
 /** Deleting a step closes the gap it leaves; other gaps were made on purpose. */
 export function removeObject(doc: Doc, id: string): Doc {
@@ -106,7 +132,10 @@ export function reorder(doc: Doc, id: string, order: Order): Doc {
   return { ...doc, objects };
 }
 
-/** A new image layer at its own size, shrunk only if it would not fit. */
+/**
+ * A new image layer. Placed at a chosen point it keeps its own size and may
+ * stick out; otherwise it is centered and shrunk if it would not fit.
+ */
 export function placeImage(
   doc: Doc,
   imageId: string,
@@ -114,7 +143,9 @@ export function placeImage(
   center?: Point,
 ): ImageObject {
   const view = viewRect(doc);
-  const scale = Math.min(1, (view.width * 0.8) / size.width, (view.height * 0.8) / size.height);
+  const scale = center
+    ? 1
+    : Math.min(1, (view.width * 0.8) / size.width, (view.height * 0.8) / size.height);
   const width = Math.max(1, Math.round(size.width * scale));
   const height = Math.max(1, Math.round(size.height * scale));
   const at = center ?? { x: view.x + view.width / 2, y: view.y + view.height / 2 };

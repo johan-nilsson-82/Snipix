@@ -72,14 +72,27 @@ export function translate<T extends Annotation>(object: T, dx: number, dy: numbe
   }
 }
 
-/** Whole-pixel crop inside the base image, or null when nothing is left. */
-export function cropRect(area: Rect, width: number, height: number): Rect | null {
-  const x = clamp(Math.round(area.x), 0, width);
-  const y = clamp(Math.round(area.y), 0, height);
-  const right = clamp(Math.round(area.x + area.width), 0, width);
-  const bottom = clamp(Math.round(area.y + area.height), 0, height);
-  if (right - x < 1 || bottom - y < 1) return null;
-  return { x, y, width: right - x, height: bottom - y };
+/** Smallest whole-pixel rectangle around both. */
+export function unionRect(a: Rect, b: Rect): Rect {
+  const x = Math.floor(Math.min(a.x, b.x));
+  const y = Math.floor(Math.min(a.y, b.y));
+  return {
+    x,
+    y,
+    width: Math.ceil(Math.max(a.x + a.width, b.x + b.width)) - x,
+    height: Math.ceil(Math.max(a.y + a.height, b.y + b.height)) - y,
+  };
+}
+
+/** Whole-pixel crop inside `bounds`, or null when nothing is left. */
+export function cropRect(area: Rect, bounds: Rect): Rect | null {
+  const right = bounds.x + bounds.width;
+  const bottom = bounds.y + bounds.height;
+  const x = clamp(Math.round(area.x), bounds.x, right);
+  const y = clamp(Math.round(area.y), bounds.y, bottom);
+  const width = clamp(Math.round(area.x + area.width), bounds.x, right) - x;
+  const height = clamp(Math.round(area.y + area.height), bounds.y, bottom) - y;
+  return width < 1 || height < 1 ? null : { x, y, width, height };
 }
 
 /** Drag a corner of a round or square marker; the opposite corner stays put. */

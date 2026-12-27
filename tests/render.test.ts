@@ -73,8 +73,18 @@ test("layer order decides what is on top", () => {
   expect(render(reorder(doc, "r", "front"))(30, 10)).toEqual([255, 0, 0, 255]);
 });
 
-test("layers partly outside the image are clipped", () => {
+test("layers outside the image enlarge it with a transparent background", () => {
   const at = render(addObject(base, image("r", "red", -25, -25, 50, 50)));
+  expect(at(0, 0)).toEqual([255, 0, 0, 255]);
+  expect(at(49, 49)).toEqual([255, 0, 0, 255]);
+  expect(at(50, 50)).toEqual([25, 25, 40, 255]);
+  expect(at(224, 124)).toEqual([199, 99, 40, 255]);
+  expect(at(100, 10)).toEqual([0, 0, 0, 0]);
+});
+
+test("a crop cuts layers off", () => {
+  const doc = addObject(base, image("r", "red", -25, -25, 50, 50));
+  const at = render({ ...doc, crop: { x: 0, y: 0, width: 200, height: 100 } });
   expect(at(24, 24)).toEqual([255, 0, 0, 255]);
   expect(at(25, 25)).toEqual([25, 25, 40, 255]);
 });

@@ -23,7 +23,8 @@ Click a number to select it, drag a corner to resize it, or right-click it to ty
 **Number size** at the top changes only the digits. Right-clicking works on every annotation.
 
 The strip at the bottom shows saved screenshots, newest first; click one to open it,
-or drag it onto the open picture to insert it as a layer.
+or drag it onto the open picture to insert it as a layer. If a layer sticks out, the picture grows to
+fit it and the empty area is transparent.
 Annotations become part of the picture when saved, so a reopened file cannot undo them.
 
 Screenshots go to `Pictures\Snipix`; change the folder in Settings.

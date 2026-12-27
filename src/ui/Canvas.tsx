@@ -11,10 +11,12 @@ import { Circle, Group, Rect as KonvaRect, Layer, Shape, Stage } from "react-kon
 import {
   addObject,
   addStep,
+  contentRect,
   findObject,
   moveObject,
   newId,
   removeObject,
+  settleObject,
   updateObject,
   viewRect,
 } from "../core/doc";
@@ -42,6 +44,14 @@ const ACCENT = "#1597a5";
 const MIN_FRAME = 36;
 Konva.dragButtons = [0];
 const [, measure] = createCanvas(1, 1);
+
+/** The usual sign for transparency; only shown in the editor, never exported. */
+const [checkerboard, checks] = createCanvas(16, 16);
+checks.fillStyle = "#ffffff";
+checks.fillRect(0, 0, 16, 16);
+checks.fillStyle = "#d9dddd";
+checks.fillRect(0, 0, 8, 8);
+checks.fillRect(8, 8, 8, 8);
 
 interface View {
   /** Physical screen pixels per image pixel, so 1 is always pixel-exact. */
@@ -76,6 +86,10 @@ export function Canvas(props: Props) {
   const [editing, setEditing] = useState<TextObject | null>(null);
   const [menu, setMenu] = useState<{ id: string; at: Point } | null>(null);
   const [dropping, setDropping] = useState(false);
+  /** Type of the object being dragged. An image may leave the current picture. */
+  const [moving, setMoving] = useState<Annotation["type"] | null>(null);
+  /** Follow size changes until the user zooms or pans. */
+  const autoFit = useRef(true);
   const drawing = useRef<Point | null>(null);
 
   const area = viewRect(doc);
@@ -99,13 +113,30 @@ export function Canvas(props: Props) {
       ((host.width - MARGIN * 2) * ratio) / area.width,
       ((host.height - MARGIN * 2) * ratio) / area.height,
     );
+    autoFit.current = true;
     setView(centered(Math.max(0.02, zoom), area, host));
   }, [host, area.width, area.height]);
-  useEffect(fit, [fit]);
+  useLayoutEffect(() => {
+    if (autoFit.current) fit();
+  }, [fit]);
+
+  // When the picture grows to the left or top, keep what is on screen in place.
+  const lastOrigin = useRef({ x: area.x, y: area.y });
+  useLayoutEffect(() => {
+    const dx = area.x - lastOrigin.current.x;
+    const dy = area.y - lastOrigin.current.y;
+    lastOrigin.current = { x: area.x, y: area.y };
+    if (autoFit.current || (dx === 0 && dy === 0)) return;
+    setView((v) => {
+      const s = v.zoom / devicePixelRatio;
+      return { ...v, x: v.x + dx * s, y: v.y + dy * s };
+    });
+  }, [area.x, area.y]);
 
   const zoomTo = useCallback(
     (zoom: number, at?: Point) => {
       const next = clamp(zoom, 0.02, 16);
+      autoFit.current = false;
       setView((v) => {
         if (!at) return centered(next, area, host);
         const factor = next / v.zoom;
@@ -126,6 +157,7 @@ export function Canvas(props: Props) {
         const at = { x: e.clientX - box.left, y: e.clientY - box.top };
         zoomTo(view.zoom * Math.exp(-e.deltaY / 400), at);
       } else {
+        autoFit.current = false;
         const [dx, dy] = e.shiftKey ? [e.deltaY, 0] : [e.deltaX, e.deltaY];
         setView((v) => ({ ...v, x: v.x - dx, y: v.y - dy }));
       }
@@ -138,6 +170,7 @@ export function Canvas(props: Props) {
     if (e.button !== 1) return;
     e.preventDefault();
     const start = { x: e.clientX - view.x, y: e.clientY - view.y };
+    autoFit.current = false;
     const move = (m: PointerEvent) =>
       setView((v) => ({ ...v, x: m.clientX - start.x, y: m.clientY - start.y }));
     const stop = () => {
@@ -213,7 +246,7 @@ export function Canvas(props: Props) {
     if (!drawing.current) return;
     drawing.current = null;
     if (cropDraft) {
-      const crop = cropRect(cropDraft, doc.width, doc.height);
+      const crop = cropRect(cropDraft, contentRect(doc));
       setCropDraft(null);
       if (crop && crop.width > 2 && crop.height > 2) {
         onCommit((d) => ({ ...d, crop }));
@@ -252,7 +285,13 @@ export function Canvas(props: Props) {
     setDraft(done ? null : next);
     // The next number gets the size that was just chosen.
     if (done && next.type === "step") onStyle({ step: next.size });
-    if (done) onCommit((d) => updateObject(d, next.id, () => next));
+    if (done)
+      onCommit((d) =>
+        settleObject(
+          updateObject(d, next.id, () => next),
+          next.id,
+        ),
+      );
   };
 
   const openMenu = (e: Konva.KonvaEventObject<PointerEvent>) => {
@@ -276,10 +315,7 @@ export function Canvas(props: Props) {
     e.stopPropagation();
     const x = (e.clientX - box.left - view.x) / scale + area.x;
     const y = (e.clientY - box.top - view.y) / scale + area.y;
-    onDropCapture(name, {
-      x: clamp(x, area.x, area.x + area.width),
-      y: clamp(y, area.y, area.y + area.height),
-    });
+    onDropCapture(name, { x, y });
   };
 
   // Aligned to device pixels, so 100% zoom shows the image unfiltered.
@@ -306,13 +342,26 @@ export function Canvas(props: Props) {
         onPointerUp={end}
         onContextMenu={openMenu}
       >
+        <Layer listening={false}>
+          <KonvaRect
+            x={origin.x}
+            y={origin.y}
+            width={area.width * scale}
+            height={area.height * scale}
+            fillPatternImage={checkerboard as unknown as HTMLImageElement}
+          />
+        </Layer>
         <Layer>
           <Group
             x={origin.x}
             y={origin.y}
             scaleX={scale}
             scaleY={scale}
-            clip={{ x: 0, y: 0, width: area.width, height: area.height }}
+            clip={
+              moving === "image" || draft?.type === "image"
+                ? undefined
+                : { x: 0, y: 0, width: area.width, height: area.height }
+            }
           >
             <Group x={-area.x} y={-area.y}>
               <Shape
@@ -332,7 +381,11 @@ export function Canvas(props: Props) {
                   interactive={tool === "select" || (tool === "step" && object.type === "step")}
                   scale={scale}
                   onSelect={() => onSelect(object.id)}
-                  onMove={(dx, dy) => onCommit((d) => moveObject(d, object.id, dx, dy))}
+                  onMoveStart={() => setMoving(object.type)}
+                  onMove={(dx, dy) => {
+                    setMoving(null);
+                    onCommit((d) => moveObject(d, object.id, dx, dy));
+                  }}
                   onEdit={() => {
                     if (object.type === "text") setEditing(object);
                     if (object.type === "step") onEditNumber();
@@ -344,7 +397,7 @@ export function Canvas(props: Props) {
         </Layer>
         <Layer>
           <Group x={origin.x - area.x * scale} y={origin.y - area.y * scale}>
-            {selected && !drawing.current && !editing && (
+            {selected && !drawing.current && !editing && !moving && (
               <Handles
                 object={selected}
                 scale={scale}
@@ -466,10 +519,11 @@ function AnnotationShape(props: {
   interactive: boolean;
   scale: number;
   onSelect: () => void;
+  onMoveStart: () => void;
   onMove: (dx: number, dy: number) => void;
   onEdit: () => void;
 }) {
-  const { object, interactive, scale, onSelect, onMove, onEdit } = props;
+  const { object, interactive, scale, onSelect, onMoveStart, onMove, onEdit } = props;
   return (
     <Shape
       id={object.id}
@@ -498,7 +552,10 @@ function AnnotationShape(props: {
       }}
       onPointerDown={(e) => interactive && e.evt.button === 0 && onSelect()}
       onDblClick={() => interactive && onEdit()}
-      onDragStart={onSelect}
+      onDragStart={() => {
+        onSelect();
+        onMoveStart();
+      }}
       onDragEnd={(e) => {
         const { x, y } = e.target.position();
         // The offset moves into the object itself.
