@@ -11,7 +11,7 @@ import {
   setStepNumber,
   startSequence,
 } from "../src/core/doc";
-import { cropRect, resizeBox, snapAngle } from "../src/core/geometry";
+import { cropRect, resizeBox, resizeMarker, snapAngle } from "../src/core/geometry";
 import type { Doc } from "../src/core/types";
 import { emptyWorkspace, imagesOf, isUnsaved, workspaceReducer } from "../src/core/workspace";
 
@@ -97,6 +97,15 @@ describe("layers and geometry", () => {
       width: 110,
       height: 20,
     });
+  });
+  test("resizing a marker keeps the opposite corner and a minimum size", () => {
+    const box = { x: 80, y: 80, width: 40, height: 40 };
+    expect(resizeMarker(box, "se", { x: 180, y: 150 })).toEqual({
+      at: { x: 130, y: 130 },
+      size: 50,
+    });
+    expect(resizeMarker(box, "nw", { x: 60, y: 60 })).toEqual({ at: { x: 90, y: 90 }, size: 30 });
+    expect(resizeMarker(box, "se", { x: 81, y: 81 }).size).toBe(4);
   });
   test("dragging a corner across the anchor flips the box", () => {
     const box = { x: 100, y: 100, width: 50, height: 50 };

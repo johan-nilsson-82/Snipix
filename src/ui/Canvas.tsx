@@ -1,4 +1,4 @@
-import type Konva from "konva";
+import Konva from "konva";
 import {
   type PointerEvent as ReactPointerEvent,
   useCallback,
@@ -26,15 +26,21 @@ import {
   distance,
   rectFrom,
   resizeBox,
+  resizeMarker,
   snapAngle,
 } from "../core/geometry";
 import { type Context, drawObject, LINE_HEIGHT, textBox, textFont } from "../core/render";
 import type { Annotation, Doc, Point, Rect, TextObject } from "../core/types";
 import { createCanvas, images } from "../platform/images";
+import { CAPTURE_DRAG } from "./Filmstrip";
+import { ObjectMenu } from "./ObjectMenu";
 import type { Style, Tool } from "./tools";
 
 const MARGIN = 32;
 const ACCENT = "#1597a5";
+/** Handles of tiny objects are spread to this many screen pixels, so they stay usable. */
+const MIN_FRAME = 36;
+Konva.dragButtons = [0];
 const [, measure] = createCanvas(1, 1);
 
 interface View {
@@ -51,14 +57,16 @@ interface Props {
   selectedId: string | null;
   lockAspect: boolean;
   onSelect: (id: string | null) => void;
-  onCommit: (change: (doc: Doc) => Doc) => void;
+  onCommit: (change: (doc: Doc) => Doc, mergeKey?: string) => void;
+  onStyle: (style: Partial<Style>) => void;
+  onDropCapture: (name: string, at: Point) => void;
   onToolDone: () => void;
   onEditNumber: () => void;
 }
 
 export function Canvas(props: Props) {
-  const { doc, tool, style, selectedId, lockAspect, onSelect, onCommit, onToolDone, onEditNumber } =
-    props;
+  const { doc, tool, style, selectedId, lockAspect, onSelect, onCommit } = props;
+  const { onStyle, onDropCapture, onToolDone, onEditNumber } = props;
   const hostRef = useRef<HTMLDivElement>(null);
   const [host, setHost] = useState({ width: 0, height: 0 });
   const [view, setView] = useState<View>({ zoom: 1, x: 0, y: 0 });
@@ -66,6 +74,8 @@ export function Canvas(props: Props) {
   const [draft, setDraft] = useState<Annotation | null>(null);
   const [cropDraft, setCropDraft] = useState<Rect | null>(null);
   const [editing, setEditing] = useState<TextObject | null>(null);
+  const [menu, setMenu] = useState<{ id: string; at: Point } | null>(null);
+  const [dropping, setDropping] = useState(false);
   const drawing = useRef<Point | null>(null);
 
   const area = viewRect(doc);
@@ -152,7 +162,9 @@ export function Canvas(props: Props) {
       return;
     }
     // An existing number is selected or moved instead of covered by a new one.
-    if (tool === "step" && e.target.id()) return;
+    const targetId = e.target.id();
+    if (targetId.startsWith("handle-")) return;
+    if (tool === "step" && findObject(doc, targetId)?.type === "step") return;
     const id = newId();
     const { color, stroke: size } = style;
     if (tool === "step") {
@@ -238,7 +250,36 @@ export function Canvas(props: Props) {
 
   const reshape = (next: Annotation, done: boolean) => {
     setDraft(done ? null : next);
+    // The next number gets the size that was just chosen.
+    if (done && next.type === "step") onStyle({ step: next.size });
     if (done) onCommit((d) => updateObject(d, next.id, () => next));
+  };
+
+  const openMenu = (e: Konva.KonvaEventObject<PointerEvent>) => {
+    e.evt.preventDefault();
+    const at = e.target.getStage()?.getPointerPosition();
+    const target = e.target.id();
+    const id = target.startsWith("handle-") ? selectedId : target;
+    if (!at || drawing.current || !findObject(doc, id)) return setMenu(null);
+    onSelect(id);
+    setMenu({ id: id as string, at });
+  };
+  const closeMenu = useCallback(() => setMenu(null), []);
+  const menuObject = menu && findObject(doc, menu.id);
+
+  const dropCapture = (e: React.DragEvent) => {
+    setDropping(false);
+    const name = e.dataTransfer.getData(CAPTURE_DRAG);
+    const box = hostRef.current?.getBoundingClientRect();
+    if (!name || !box) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const x = (e.clientX - box.left - view.x) / scale + area.x;
+    const y = (e.clientY - box.top - view.y) / scale + area.y;
+    onDropCapture(name, {
+      x: clamp(x, area.x, area.x + area.width),
+      y: clamp(y, area.y, area.y + area.height),
+    });
   };
 
   // Aligned to device pixels, so 100% zoom shows the image unfiltered.
@@ -246,10 +287,16 @@ export function Canvas(props: Props) {
   const origin = { x: snap(view.x), y: snap(view.y) };
 
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: drop target; Insert image offers the same by keyboard
     <div
       ref={hostRef}
-      className={`canvas ${tool === "select" ? "" : "drawing"}`}
+      className={`canvas ${tool === "select" ? "" : "drawing"} ${dropping ? "dropping" : ""}`}
       onPointerDown={pan}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes(CAPTURE_DRAG)) setDropping(true);
+      }}
+      onDragLeave={() => setDropping(false)}
+      onDrop={dropCapture}
     >
       <Stage
         width={host.width}
@@ -257,6 +304,7 @@ export function Canvas(props: Props) {
         onPointerDown={start}
         onPointerMove={move}
         onPointerUp={end}
+        onContextMenu={openMenu}
       >
         <Layer>
           <Group
@@ -316,6 +364,17 @@ export function Canvas(props: Props) {
           </Group>
         </Layer>
       </Stage>
+      {menu && menuObject && !editing && (
+        <ObjectMenu
+          key={menu.id}
+          object={menuObject}
+          at={menu.at}
+          onCommit={onCommit}
+          onEditText={() => menuObject.type === "text" && setEditing(menuObject)}
+          onDeleted={() => onSelect(null)}
+          onClose={closeMenu}
+        />
+      )}
       {editing && (
         <TextEditor
           object={editing}
@@ -414,7 +473,6 @@ function AnnotationShape(props: {
   return (
     <Shape
       id={object.id}
-      listening={interactive}
       draggable={interactive}
       stroke="#000"
       fill="#000"
@@ -438,8 +496,8 @@ function AnnotationShape(props: {
           else context.fillShape(shape);
         }
       }}
-      onPointerDown={(e) => e.evt.button === 0 && onSelect()}
-      onDblClick={onEdit}
+      onPointerDown={(e) => interactive && e.evt.button === 0 && onSelect()}
+      onDblClick={() => interactive && onEdit()}
       onDragStart={onSelect}
       onDragEnd={(e) => {
         const { x, y } = e.target.position();
@@ -447,7 +505,7 @@ function AnnotationShape(props: {
         e.target.position({ x: 0, y: 0 });
         onMove(x, y);
       }}
-      onMouseEnter={(e) => setCursor(e, "move")}
+      onMouseEnter={(e) => interactive && setCursor(e, "move")}
       onMouseLeave={(e) => setCursor(e, "")}
     />
   );
@@ -465,6 +523,7 @@ function Handles(props: {
   onChange: (object: Annotation, done: boolean) => void;
 }) {
   const { object, scale, keepAspect, onChange } = props;
+  const latest = useRef<Annotation | null>(null);
 
   const handle = (
     key: string,
@@ -472,9 +531,16 @@ function Handles(props: {
     cursor: string,
     reshape: (to: Point, shift: boolean) => Annotation,
   ) => {
-    const update = (e: Konva.KonvaEventObject<DragEvent>, done: boolean) => {
+    const update = (e: Konva.KonvaEventObject<DragEvent>) => {
       const to = { x: e.target.x() / scale, y: e.target.y() / scale };
-      onChange(reshape(to, e.evt.shiftKey), done);
+      latest.current = reshape(to, e.evt.shiftKey);
+      onChange(latest.current, false);
+    };
+    // Keep what was shown last: by now the handle sits on the redrawn corner,
+    // which is no longer where the pointer is.
+    const finish = () => {
+      if (latest.current) onChange(latest.current, true);
+      latest.current = null;
     };
     return (
       <Circle
@@ -491,8 +557,8 @@ function Handles(props: {
         onPointerDown={(e) => {
           e.cancelBubble = true;
         }}
-        onDragMove={(e) => update(e, false)}
-        onDragEnd={(e) => update(e, true)}
+        onDragMove={update}
+        onDragEnd={finish}
         onMouseEnter={(e) => setCursor(e, cursor)}
         onMouseLeave={(e) => setCursor(e, "")}
       />
@@ -513,25 +579,38 @@ function Handles(props: {
   const outline = (
     <KonvaRect {...scaled(box, scale)} stroke={ACCENT} strokeWidth={1} listening={false} />
   );
-  if (!("box" in object)) return outline;
+  if (!("box" in object) && object.type !== "step") return outline;
+  const frame = spread(box, scale);
   return (
     <>
       {outline}
-      <CornerHandles box={object.box}>
+      <CornerHandles box={box}>
         {(corner, startBox) =>
           handle(
             corner,
-            cornerPoint(object.box, corner),
+            cornerPoint(frame, corner),
             corner === "nw" || corner === "se" ? "nwse-resize" : "nesw-resize",
-            (to, shift) => ({
-              ...object,
-              box: resizeBox(startBox(), corner, to, keepAspect !== shift),
-            }),
+            (pointer, shift) => {
+              const start = startBox();
+              const grabbed = cornerPoint(spread(start, scale), corner);
+              const real = cornerPoint(start, corner);
+              const to = { x: pointer.x + real.x - grabbed.x, y: pointer.y + real.y - grabbed.y };
+              return object.type === "step"
+                ? { ...object, ...resizeMarker(start, corner, to) }
+                : { ...object, box: resizeBox(start, corner, to, keepAspect !== shift) };
+            },
           )
         }
       </CornerHandles>
     </>
   );
+}
+
+/** Grow a box around its center until its handles are far enough apart to use. */
+function spread(box: Rect, scale: number): Rect {
+  const x = Math.max(0, MIN_FRAME / scale - box.width) / 2;
+  const y = Math.max(0, MIN_FRAME / scale - box.height) / 2;
+  return { x: box.x - x, y: box.y - y, width: box.width + 2 * x, height: box.height + 2 * y };
 }
 
 /**

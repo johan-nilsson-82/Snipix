@@ -81,3 +81,17 @@ export function cropRect(area: Rect, width: number, height: number): Rect | null
   if (right - x < 1 || bottom - y < 1) return null;
   return { x, y, width: right - x, height: bottom - y };
 }
+
+/** Drag a corner of a round or square marker; the opposite corner stays put. */
+export function resizeMarker(box: Rect, corner: Corner, to: Point): { at: Point; size: number } {
+  const next = resizeBox(box, corner, to, true);
+  const anchor = oppositeCorner(box, corner);
+  const size = clamp(Math.round(next.width / 2), 4, 1000);
+  return {
+    at: {
+      x: anchor.x + (next.x < anchor.x ? -size : size),
+      y: anchor.y + (next.y < anchor.y ? -size : size),
+    },
+    size,
+  };
+}

@@ -10,7 +10,7 @@ import {
   viewRect,
 } from "../core/doc";
 import { type ImageSource, renderDoc } from "../core/render";
-import type { Doc } from "../core/types";
+import type { Doc, Point } from "../core/types";
 import { emptyWorkspace, imagesOf, isUnsaved, type Tab, workspaceReducer } from "../core/workspace";
 import {
   api,
@@ -24,7 +24,7 @@ import {
 import { createCanvas, fromFile, fromPixels, images, type Pixels } from "../platform/images";
 import { Canvas } from "./Canvas";
 import { Dialog } from "./Dialog";
-import { Filmstrip } from "./Filmstrip";
+import { CAPTURE_DRAG, Filmstrip } from "./Filmstrip";
 import { Icon } from "./Icon";
 import { Properties } from "./Properties";
 import { SettingsDialog } from "./SettingsDialog";
@@ -32,6 +32,16 @@ import { displayShortcut } from "./shortcut";
 import { DEFAULT_STYLE, type Style, TOOLS, type Tool } from "./tools";
 
 type Notice = { text: string; error?: boolean };
+
+/** Colors and sizes are remembered between sessions. */
+const STYLE_KEY = "annotation-style";
+function loadStyle(): Style {
+  try {
+    return { ...DEFAULT_STYLE, ...JSON.parse(localStorage.getItem(STYLE_KEY) ?? "{}") };
+  } catch {
+    return DEFAULT_STYLE;
+  }
+}
 
 function exportDoc(doc: Doc): [HTMLCanvasElement, () => Pixels] {
   const { width, height } = viewRect(doc);
@@ -43,7 +53,8 @@ function exportDoc(doc: Doc): [HTMLCanvasElement, () => Pixels] {
 export function App() {
   const [workspace, dispatch] = useReducer(workspaceReducer, emptyWorkspace);
   const [tool, setTool] = useState<Tool>("arrow");
-  const [style, setStyle] = useState<Style>(DEFAULT_STYLE);
+  const [style, setStyle] = useState<Style>(loadStyle);
+  useEffect(() => localStorage.setItem(STYLE_KEY, JSON.stringify(style)), [style]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [lockAspect, setLockAspect] = useState(true);
   const [captures, setCaptures] = useState<SavedCapture[]>([]);
@@ -89,11 +100,11 @@ export function App() {
   }, []);
 
   const insertImage = useCallback(
-    (image: ImageSource) => {
+    (image: ImageSource, center?: Point) => {
       if (!tab) return openImage(image);
       const imageId = newId();
       images.set(imageId, image);
-      const layer = placeImage(tab.doc, imageId, image);
+      const layer = placeImage(tab.doc, imageId, image, center);
       dispatch({ type: "commit", id: tab.id, change: (d) => addObject(d, layer) });
       setTool("select");
       setSelectedId(layer.id);
@@ -129,6 +140,14 @@ export function App() {
       }
       const pixels = await api.openCapture(capture.name);
       openImage(fromPixels(pixels), pixels.path);
+    });
+
+  /** Insert as a layer, including changes that are not saved yet if it is open. */
+  const dropCapture = (name: string, at: Point) =>
+    attempt(async () => {
+      const path = captures.find((c) => c.name === name)?.path;
+      const open = workspace.tabs.find((t) => path && t.path === path);
+      insertImage(open ? exportDoc(open.doc)[0] : fromPixels(await api.openCapture(name)), at);
     });
 
   const receiveCapture = useCallback(async () => {
@@ -280,6 +299,9 @@ export function App() {
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
+        const dragged = e.dataTransfer.getData(CAPTURE_DRAG);
+        const capture = captures.find((c) => c.name === dragged);
+        if (capture && !tab) void openCapture(capture);
         void importFiles([...e.dataTransfer.files]);
       }}
     >
@@ -422,6 +444,8 @@ export function App() {
             lockAspect={lockAspect}
             onSelect={setSelectedId}
             onCommit={commit}
+            onStyle={(change) => setStyle((s) => ({ ...s, ...change }))}
+            onDropCapture={dropCapture}
             onToolDone={() => setTool("select")}
             onEditNumber={() => document.getElementById("step-number")?.focus()}
           />

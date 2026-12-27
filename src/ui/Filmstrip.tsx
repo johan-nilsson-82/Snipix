@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { api, type SavedCapture } from "../platform/api";
 import { paint } from "../platform/images";
 
+/** Drag type carrying a capture's file name from the strip to the editor. */
+export const CAPTURE_DRAG = "application/x-snipix-capture";
+
 /** One thumbnail at a time: each briefly needs the whole screenshot in memory. */
 let queue: Promise<unknown> = Promise.resolve();
 
@@ -35,7 +38,12 @@ export function Filmstrip(props: {
         <button
           type="button"
           key={capture.path}
-          title={capture.path}
+          title={`${capture.path}\nClick to open, or drag onto the picture to insert`}
+          draggable
+          onDragStart={(e) => {
+            e.dataTransfer.setData(CAPTURE_DRAG, capture.name);
+            e.dataTransfer.effectAllowed = "copy";
+          }}
           aria-current={capture.path === activePath}
           onClick={() => onOpen(capture)}
         >

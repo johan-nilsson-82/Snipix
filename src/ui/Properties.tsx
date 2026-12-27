@@ -1,6 +1,4 @@
-import { useEffect, useState } from "react";
 import {
-  MAX_STEP,
   reorder,
   sequenceStart,
   setSequenceStart,
@@ -10,6 +8,7 @@ import {
 } from "../core/doc";
 import type { Annotation, ArrowHead, Doc, StepShape } from "../core/types";
 import { Icon } from "./Icon";
+import { NumberField } from "./NumberField";
 import { COLORS, SIZE_LIMITS, type Style, sizeKey, type Tool } from "./tools";
 
 interface Props {
@@ -22,39 +21,6 @@ interface Props {
   onLockAspect: (lock: boolean) => void;
   onCommit: (change: (doc: Doc) => Doc, mergeKey?: string) => void;
   onDelete: () => void;
-}
-
-/** Lets the field be empty while typing; only real numbers are applied. */
-function NumberField(props: {
-  label: string;
-  id?: string;
-  value: number;
-  onChange: (value: number) => void;
-}) {
-  const { label, id, value, onChange } = props;
-  const [text, setText] = useState(String(value));
-  useEffect(() => setText(String(value)), [value]);
-  return (
-    <label>
-      {label}
-      <input
-        id={id}
-        type="number"
-        min={0}
-        max={MAX_STEP}
-        value={text}
-        onFocus={(e) => e.target.select()}
-        onChange={(e) => {
-          setText(e.target.value);
-          if (e.target.value !== "") onChange(Number(e.target.value));
-        }}
-        onBlur={() => setText(String(value))}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur();
-        }}
-      />
-    </label>
-  );
 }
 
 /** Options of the selected annotation, or of the next one to be drawn. */
@@ -108,7 +74,7 @@ export function Properties(props: Props) {
       )}
       {key && (
         <label>
-          {type === "step" ? "Marker size" : "Size"}
+          Size
           <input
             type="range"
             min={SIZE_LIMITS[key][0]}
