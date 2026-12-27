@@ -33,6 +33,8 @@ through the WebView2 debugging port.
 
 - Changing a step number and its digit size, continuing from a changed number, and double-click editing.
 - Number styles (shadow, white ring, raised, flat) on light and dark, on screen and in the saved PNG.
+- A separate color for the digits, back to automatic, with undo, and in the saved PNG. The options bar wraps onto
+  two rows in windows up to 1600 px wide; at the smallest width (720 px) the number options need scrolling.
 - Resizing a number by its corners, right-click menu, and dragging a thumbnail onto the picture.
 - Inserted images and drawings that stick out enlarge the picture; the saved PNG is transparent there.
 - Arrow heads chosen separately for each end, head size and swapping ends.

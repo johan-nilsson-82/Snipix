@@ -30,6 +30,7 @@ const step = (doc: Doc, id: string) =>
     digits: 100,
     shape: "circle",
     look: "flat",
+    ink: null,
   });
 const numbers = (doc: Doc) =>
   Object.fromEntries(doc.objects.flatMap((o) => (o.type === "step" ? [[o.id, o.n]] : [])));

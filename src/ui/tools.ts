@@ -62,6 +62,8 @@ export interface Style extends FontStyle, BubbleStyle {
   headSize: number;
   shape: StepShape;
   stepLook: StepLook;
+  /** Color of the digits; null picks a readable one. */
+  ink: string | null;
   /** Tag of the language text is read in; empty for the best guess. */
   language: string;
   /** Copy pictures with a drop shadow. */
@@ -86,6 +88,7 @@ export const DEFAULT_STYLE: Style = {
   language: "",
   shadow: true,
   stepLook: "shadow",
+  ink: null,
   ...DEFAULT_FONT,
   bubble: "none",
   fill: "#ffffff",

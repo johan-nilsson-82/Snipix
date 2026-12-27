@@ -313,7 +313,7 @@ function drawHead(ctx: Context, head: ArrowHead, length: number, size: number): 
 }
 
 function drawStep(ctx: Context, step: StepObject) {
-  const { at, size, digits, look, color, n } = step;
+  const { at, size, digits, look, color, ink, n } = step;
   ctx.save();
   if (look !== "flat") {
     // Shadows ignore the zoom of the canvas, so it is applied here.
@@ -339,7 +339,7 @@ function drawStep(ctx: Context, step: StepObject) {
   }
 
   const label = String(n);
-  ctx.fillStyle = readableOn(color);
+  ctx.fillStyle = ink ?? readableOn(color);
   const fit = [1.15, 1.15, 0.8, 0.62][label.length - 1] ?? 0.5;
   const room = look === "ring" ? 0.9 : 1;
   ctx.font = textFont((size * fit * room * digits) / 100);

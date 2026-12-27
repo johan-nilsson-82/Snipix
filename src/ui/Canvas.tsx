@@ -221,6 +221,7 @@ export function Canvas(props: Props) {
           digits: style.digits,
           shape: style.shape,
           look: style.stepLook,
+          ink: style.ink,
         }),
       );
       onSelect(id);

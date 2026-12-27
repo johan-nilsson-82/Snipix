@@ -212,14 +212,25 @@ button:has(> .icon) {
 .properties {
   display: flex;
   align-items: center;
-  gap: 8px;
-  /* One row of fixed height: the picture must not move when a selection changes. */
+  align-content: flex-start;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  /* A fixed height: the picture must not move when a selection changes. */
   height: 48px;
-  overflow: auto hidden;
+  overflow: hidden auto;
   scrollbar-width: thin;
   padding: 7px 12px;
   background: var(--panel);
   border-bottom: 1px solid var(--border);
+}
+.properties > * {
+  min-height: 33px;
+}
+/* Room for a second row where the longest set of options needs it. */
+@media (max-width: 1600px) {
+  .properties {
+    height: 87px;
+  }
 }
 .properties label,
 .group {

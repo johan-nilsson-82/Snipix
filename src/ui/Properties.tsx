@@ -8,6 +8,7 @@ import {
   swapEnds,
   updateObject,
 } from "../core/doc";
+import { readableOn } from "../core/render";
 import {
   type Annotation,
   ARROW_HEADS,
@@ -83,6 +84,7 @@ export function Properties(props: Props) {
     selected && "color" in selected ? selected.color : isHighlight ? style.highlight : style.color;
   const size = selected && "size" in selected ? Math.round(selected.size) : key ? style[key] : 0;
   const text = selected?.type === "text" ? selected : style;
+  const ink = selected?.type === "step" ? selected.ink : style.ink;
   const sequence = selected?.type === "step" ? selected.sequence : doc.sequenceStarts.length - 1;
 
   return (
@@ -322,6 +324,27 @@ export function Properties(props: Props) {
               <option value="square">Square</option>
             </select>
           </label>
+          <div className="group">
+            <label>
+              Number color
+              <input
+                type="color"
+                value={ink ?? readableOn(color)}
+                onChange={(e) => change("ink", { ink: e.target.value }, { ink: e.target.value })}
+              />
+            </label>
+            {ink && (
+              <button
+                type="button"
+                className="font-toggle"
+                title="Automatic: black or white"
+                aria-label="Automatic number color"
+                onClick={() => change("ink", { ink: null }, { ink: null })}
+              >
+                <Icon name="close" />
+              </button>
+            )}
+          </div>
           <label>
             Number size
             <input

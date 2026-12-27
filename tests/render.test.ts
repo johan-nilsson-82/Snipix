@@ -169,6 +169,7 @@ test("step markers are filled around their center", () => {
     digits: 100,
     shape: "square",
     look: "flat",
+    ink: null,
   });
   expect(render(doc)(83, 50)).toEqual([255, 0, 0, 255]);
   expect(render(doc)(79, 50)).toEqual([79, 50, 40, 255]);
@@ -185,6 +186,7 @@ test("the number size changes the digits but not the marker", () => {
         digits,
         shape: "square",
         look: "flat",
+        ink: null,
       }),
     );
     let count = 0;
@@ -197,7 +199,7 @@ test("the number size changes the digits but not the marker", () => {
 });
 
 describe("number styles", () => {
-  const marker = (look: StepLook, x = 100) =>
+  const marker = (look: StepLook, x = 100, ink: string | null = null) =>
     addStep(base, {
       id: "s",
       at: { x, y: 50 },
@@ -206,6 +208,7 @@ describe("number styles", () => {
       digits: 100,
       shape: "circle",
       look,
+      ink,
     });
 
   test("only the flat one has no shadow", () => {
@@ -220,6 +223,19 @@ describe("number styles", () => {
     expect(render(marker("ring"))(81, 50)).toEqual([255, 255, 255, 255]);
     expect(render(marker("ring"))(86, 50)).toEqual([255, 0, 0, 255]);
     expect(render(marker("shadow"))(82, 50)).toEqual([255, 0, 0, 255]);
+  });
+
+  test("the digits can have their own color", () => {
+    const count = (ink: string | null, color: number[]) => {
+      const at = render(marker("flat", 100, ink));
+      let found = 0;
+      for (let y = 36; y < 64; y++)
+        for (let x = 86; x < 114; x++) if (Bun.deepEquals(at(x, y), [...color, 255])) found++;
+      return found;
+    };
+    expect(count(null, [255, 255, 255])).toBeGreaterThan(20);
+    expect(count("#0000ff", [0, 0, 255])).toBe(count(null, [255, 255, 255]));
+    expect(count("#0000ff", [255, 255, 255])).toBe(0);
   });
 
   test("a shadow has the same size at every zoom", () => {
@@ -276,6 +292,7 @@ test("the bounds match what is really painted", () => {
       digits: 100,
       shape: "square",
       look: "flat",
+      ink: null,
       sequence: 0,
       n: 1,
     },

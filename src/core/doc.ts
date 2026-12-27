@@ -79,7 +79,7 @@ export function addObject(doc: Doc, object: Annotation): Doc {
 /** The new step continues after the highest number of the current sequence. */
 export function addStep(
   doc: Doc,
-  step: Pick<StepObject, "id" | "at" | "color" | "size" | "digits" | "shape" | "look">,
+  step: Pick<StepObject, "id" | "at" | "color" | "size" | "digits" | "shape" | "look" | "ink">,
 ): Doc {
   const sequence = doc.sequenceStarts.length - 1;
   const numbers = numbersOf(doc, sequence);

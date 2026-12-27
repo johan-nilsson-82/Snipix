@@ -109,6 +109,8 @@ export interface StepObject extends Base {
   digits: number;
   shape: StepShape;
   look: StepLook;
+  /** Color of the digits; null picks black or white, whichever is readable. */
+  ink: string | null;
   sequence: number;
   n: number;
 }
