@@ -9,6 +9,8 @@ import {
   placeBeside,
   type Size,
   spanRect,
+  stepTarget,
+  targetAt,
   toPixel,
 } from "../core/selection";
 import type { Point, Rect } from "../core/types";
@@ -22,6 +24,8 @@ const LOUPE = 176;
 const ZOOMS = [4, 6, 8, 12, 16, 24];
 /** Smaller drags, in pixels, are taken as an accidental click. */
 const MIN_DRAG = 4;
+/** Milliseconds between looking up what is under a resting pointer. */
+const REFRESH = 300;
 const ZOOM_KEY = "loupe-zoom";
 const ARROWS: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
@@ -47,6 +51,11 @@ export function Overlay({ label }: { label: string }) {
   }, []);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [active, setActive] = useState(false);
+  /** The window under the pointer and its nested parts, from large to small. */
+  const [targets, setTargets] = useState<Rect[]>([]);
+  /** Steps up from the smallest part; the mouse wheel changes it. */
+  const [up, setUp] = useState(0);
+  const target = targetAt(targets, up);
   const [error, setError] = useState("");
   const [adjust, setAdjust] = useState(false);
   const [zoom, setZoom] = useState(() => Number(localStorage.getItem(ZOOM_KEY)) || 8);
@@ -74,6 +83,7 @@ export function Overlay({ label }: { label: string }) {
         if (owner === label) return;
         setRect(null);
         setDrag(null);
+        setTargets([]);
         setActive(false);
       }),
     [label, setRect],
@@ -89,6 +99,43 @@ export function Overlay({ label }: { label: string }) {
   const finish = useCallback((area: Rect | null, action: CaptureAction) => {
     if (area) overlayApi.finish(area, action).catch((e) => setError(errorMessage(e)));
   }, []);
+
+  // One question at a time; afterwards only the newest position still matters.
+  const asking = useRef(false);
+  const wanted = useRef<Point | null>(null);
+  const idle = active && !rect && !drag;
+  useEffect(() => {
+    wanted.current = null;
+    if (!idle) return;
+    const ask = async () => {
+      wanted.current = cursor;
+      if (asking.current) return;
+      asking.current = true;
+      while (wanted.current) {
+        const at: Point = wanted.current;
+        const found = await overlayApi.targets(at).catch(() => []);
+        if (wanted.current) setTargets(found);
+        if (wanted.current === at) wanted.current = null;
+      }
+      asking.current = false;
+    };
+    void ask();
+    // Browsers only start describing a page once asked, so ask again.
+    const timer = setInterval(ask, REFRESH);
+    return () => clearInterval(timer);
+  }, [idle, cursor]);
+
+  /** A click takes what is highlighted, or looks it up if that is not known yet. */
+  const pickTarget = async (at: Point) => {
+    const inside = (r: Rect) =>
+      at.x >= r.x && at.y >= r.y && at.x < r.x + r.width && at.y < r.y + r.height;
+    const area =
+      target && inside(target)
+        ? target
+        : targetAt(await overlayApi.targets(at).catch(() => []), up);
+    if (adjust) setRect(area);
+    else finish(area, "save");
+  };
 
   const changeZoom = useCallback((direction: number) => {
     setZoom((current) => {
@@ -123,7 +170,9 @@ export function Overlay({ label }: { label: string }) {
         void overlayApi.cancel();
       } else if (e.key === "Enter") {
         if (drag && adjust) setDrag(null);
-        else finish(rect, "save");
+        else finish(rect ?? target, "save");
+      } else if (e.key === "PageUp" || e.key === "PageDown") {
+        setUp((u) => stepTarget(targets, u, e.key === "PageUp" ? 1 : -1));
       } else if (e.key === " " && !drag) {
         setDrag({ kind: "span", anchor: cursor, pointer: false });
         setRect(spanRect(cursor, cursor));
@@ -145,7 +194,7 @@ export function Overlay({ label }: { label: string }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [frame, cursor, rect, drag, adjust, setRect, finish, changeZoom]);
+  }, [frame, cursor, rect, drag, adjust, target, targets, setRect, finish, changeZoom]);
 
   const viewport = { width: window.innerWidth, height: window.innerHeight };
   const pixelAt = (e: PointerEvent) =>
@@ -180,7 +229,7 @@ export function Overlay({ label }: { label: string }) {
     activate();
     const at = pixelAt(e);
     // Ignore the synthetic move after a keyboard nudge under a resting mouse.
-    if (e.movementX === 0 && e.movementY === 0) return;
+    if (active && e.movementX === 0 && e.movementY === 0) return;
     if (rect && !drag) return;
     setCursor(at);
     if (drag?.kind === "span") setRect(spanRect(drag.anchor, at));
@@ -196,7 +245,8 @@ export function Overlay({ label }: { label: string }) {
     const isClick = !area || (area.width < MIN_DRAG && area.height < MIN_DRAG);
     setRect(isClick ? null : area);
     setDrag(null);
-    if (!isClick && !adjust) finish(area, "save");
+    if (isClick) void pickTarget(cursor);
+    else if (!adjust) finish(area, "save");
   };
 
   const css = frame ? viewport.width / frame.width : 1;
@@ -218,7 +268,11 @@ export function Overlay({ label }: { label: string }) {
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
-      onWheel={(e) => changeZoom(e.deltaY < 0 ? 1 : -1)}
+      onWheel={(e) => {
+        const direction = e.deltaY < 0 ? 1 : -1;
+        if (e.ctrlKey || rect || !target) changeZoom(direction);
+        else setUp((u) => stepTarget(targets, u, direction));
+      }}
       onContextMenu={(e) => e.preventDefault()}
     >
       <canvas ref={frameRef} className="overlay-frame" />
@@ -243,6 +297,20 @@ export function Overlay({ label }: { label: string }) {
               );
             })}
         </div>
+      ) : target ? (
+        <div
+          className="target"
+          style={{
+            left: target.x * css,
+            top: target.y * css,
+            width: target.width * css,
+            height: target.height * css,
+          }}
+        >
+          <span className="numbers">
+            {target.width} × {target.height}
+          </span>
+        </div>
       ) : (
         <div className="overlay-dim" />
       )}
@@ -266,8 +334,10 @@ export function Overlay({ label }: { label: string }) {
       )}
       {active && !rect && (
         <p className="overlay-help">
-          Drag to select. Arrow keys move one pixel, Space starts a selection, Ctrl+A takes the
-          whole display, Esc cancels.
+          {target
+            ? "Click to take the marked part. Scroll up for a larger part or the whole window. "
+            : ""}
+          Drag to select any area. Ctrl+A takes the whole display, Esc cancels.
         </p>
       )}
       {error && <p className="overlay-help overlay-error">{error}</p>}
@@ -381,7 +451,7 @@ function Loupe(props: {
         <span>{zoom}×</span>
       </div>
       <div className="numbers">
-        <span>{rect ? `at ${rect.x}, ${rect.y}` : "scroll to zoom"}</span>
+        <span>{rect ? `at ${rect.x}, ${rect.y}` : "+ and − zoom"}</span>
         <span>
           <i style={{ background: color }} /> {color}
         </span>

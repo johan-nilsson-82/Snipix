@@ -1,5 +1,13 @@
 import { expect, test } from "bun:test";
-import { moveEdges, moveRect, placeBeside, spanRect, toPixel } from "../src/core/selection";
+import {
+  moveEdges,
+  moveRect,
+  placeBeside,
+  spanRect,
+  stepTarget,
+  targetAt,
+  toPixel,
+} from "../src/core/selection";
 
 const frame = { width: 3840, height: 2160 };
 
@@ -41,4 +49,18 @@ test("the magnifier stays on screen", () => {
   const viewport = { width: 1000, height: 800 };
   expect(placeBeside({ x: 100, y: 100 }, panel, viewport)).toEqual({ x: 124, y: 124 });
   expect(placeBeside({ x: 990, y: 790 }, panel, viewport)).toEqual({ x: 766, y: 526 });
+});
+
+test("stepping through nested window parts", () => {
+  const parts = [100, 50, 10].map((width) => ({ x: 0, y: 0, width, height: 9 }));
+  expect(targetAt(parts, 0)?.width).toBe(10);
+  let up = stepTarget(parts, 0, 1);
+  expect(targetAt(parts, up)?.width).toBe(50);
+  up = stepTarget(parts, up, 1);
+  expect(targetAt(parts, up)?.width).toBe(100);
+  // The whole window stays chosen where there are more parts.
+  expect(targetAt([{ x: 0, y: 0, width: 999, height: 9 }, ...parts], up)?.width).toBe(999);
+  expect(targetAt(parts, stepTarget(parts, up, -1))?.width).toBe(50);
+  expect(stepTarget(parts, 0, -1)).toBe(0);
+  expect(targetAt([], up)).toBeNull();
 });

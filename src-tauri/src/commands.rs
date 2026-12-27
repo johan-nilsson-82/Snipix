@@ -83,6 +83,20 @@ pub async fn overlay_focus(window: WebviewWindow) {
     let _ = window.set_focus();
 }
 
+/// Window and window parts under a pixel, from large to small.
+#[tauri::command]
+pub async fn overlay_targets(
+    app: AppHandle,
+    window: WebviewWindow,
+    x: u32,
+    y: u32,
+) -> AppResult<Vec<Rect>> {
+    let label = window.label().to_owned();
+    tauri::async_runtime::spawn_blocking(move || session::targets(&app, &label, x, y))
+        .await
+        .map_err(|e| AppError::Capture(e.to_string()))
+}
+
 #[tauri::command]
 pub async fn finish_capture(
     app: AppHandle,
@@ -156,14 +170,14 @@ pub fn get_save_folder(app: AppHandle) -> AppResult<PathBuf> {
 
 #[tauri::command]
 pub async fn list_captures(app: AppHandle) -> AppResult<Vec<SavedCapture>> {
-    output::list_captures(&save_folder(&app)?, 100)
+    output::list_captures(&save_folder(&app)?)
 }
 
 #[tauri::command]
 pub async fn capture_thumbnail(app: AppHandle, name: String) -> AppResult<Response> {
     let (image, _) = output::read_capture(&save_folder(&app)?, &name)?;
     Ok(Response::new(output::pack(&output::thumbnail(
-        image, 240, 150,
+        image, 320, 200,
     ))))
 }
 

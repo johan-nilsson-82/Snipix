@@ -25,6 +25,7 @@ import { createCanvas, fromFile, fromPixels, images, type Pixels } from "../plat
 import { Canvas } from "./Canvas";
 import { Dialog } from "./Dialog";
 import { CAPTURE_DRAG, Filmstrip } from "./Filmstrip";
+import { Gallery } from "./Gallery";
 import { Icon } from "./Icon";
 import { Properties } from "./Properties";
 import { SettingsDialog } from "./SettingsDialog";
@@ -70,6 +71,7 @@ export function App() {
   const [closing, setClosing] = useState<Tab | null>(null);
   const [quitting, setQuitting] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showGallery, setShowGallery] = useState(false);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [capabilities, setCapabilities] = useState<Capabilities | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -165,6 +167,7 @@ export function App() {
   const receiveCapture = useCallback(async () => {
     const pixels = await api.takeCapture();
     if (!pixels) return;
+    setShowGallery(false);
     openImage(fromPixels(pixels), pixels.path);
     if (pixels.path) setNotice({ text: `Saved to ${pixels.path}` });
     void refreshCaptures();
@@ -243,6 +246,11 @@ export function App() {
     setSelectedId(null);
   };
 
+  const openGallery = () => {
+    void refreshCaptures();
+    setShowGallery(true);
+  };
+
   const onKey = (e: KeyboardEvent) => {
     const target = e.target as HTMLElement;
     if (document.querySelector("dialog[open]")) return;
@@ -263,7 +271,9 @@ export function App() {
       else if (key === "w") run(() => (isUnsaved(tab) ? setClosing(tab) : closeTab(tab)));
       return;
     }
-    if (e.altKey || !tab) return;
+    if (e.altKey) return;
+    if (key === "g" && captures.length > 0) return run(openGallery);
+    if (!tab) return;
     const step = e.shiftKey ? 10 : 1;
     const arrows: Record<string, [number, number]> = {
       arrowleft: [-step, 0],
@@ -319,8 +329,13 @@ export function App() {
       }}
     >
       <header>
-        <button type="button" className="primary" onClick={() => capture("region")}>
-          Capture region
+        <button
+          type="button"
+          className="primary"
+          title="Click a window or a part of it, or drag over any area"
+          onClick={() => capture("region")}
+        >
+          Capture
         </button>
         <button type="button" onClick={() => capture("display")}>
           Full display
@@ -511,7 +526,20 @@ export function App() {
         activePath={tab?.path ?? null}
         unsavedPaths={new Set(workspace.tabs.filter(isUnsaved).map((t) => t.path))}
         onOpen={openCapture}
+        onGallery={openGallery}
       />
+
+      {showGallery && (
+        <Gallery
+          captures={captures}
+          activePath={tab?.path ?? null}
+          onOpen={(capture) => {
+            setShowGallery(false);
+            void openCapture(capture);
+          }}
+          onClose={() => setShowGallery(false)}
+        />
+      )}
 
       {notice && (
         <div className={notice.error ? "notice error" : "notice"} role="status">

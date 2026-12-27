@@ -72,3 +72,18 @@ export function placeBeside(pointer: Point, panel: Size, viewport: Size, gap = 2
     y: place(pointer.y, panel.height, viewport.height),
   };
 }
+
+/**
+ * Which of the nested targets is chosen, from large to small, when going `up`
+ * steps from the smallest. WHOLE_WINDOW always gives the largest.
+ */
+export const WHOLE_WINDOW = Number.POSITIVE_INFINITY;
+export const targetAt = (targets: Rect[], up: number): Rect | null =>
+  targets[Math.max(0, targets.length - 1 - up)] ?? null;
+
+/** Go one step larger (1) or smaller (-1). The largest one stays chosen elsewhere too. */
+export function stepTarget(targets: Rect[], up: number, direction: 1 | -1): number {
+  const largest = Math.max(0, targets.length - 1);
+  const next = Math.min(up, largest) + direction;
+  return next >= largest && direction === 1 ? WHOLE_WINDOW : Math.max(0, next);
+}

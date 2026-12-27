@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
-import type { Rect } from "../core/types";
+import type { Point, Rect } from "../core/types";
 import { type Pixels, pack, unpack } from "./images";
 
 /** Typed access to the native side; nothing else in the UI calls `invoke`. */
@@ -55,7 +55,7 @@ export const api = {
   saveImage: (pixels: Pixels) => invoke<string>("save_image", pack(pixels)),
   saveImageAs: (pixels: Pixels) => invoke<string | null>("save_image_as", pack(pixels)),
   saveFolder: () => invoke<string>("get_save_folder"),
-  /** Captures in the save folder, newest first. */
+  /** All captures in the save folder, newest first. */
   listCaptures: () => invoke<SavedCapture[]>("list_captures"),
   thumbnail: async (name: string) =>
     unpack(await invoke<ArrayBuffer>("capture_thumbnail", { name })),
@@ -70,6 +70,8 @@ export const overlayApi = {
   frame: async () => unpack(await invoke<ArrayBuffer>("overlay_frame")),
   ready: () => invoke("overlay_ready"),
   focus: () => invoke("overlay_focus"),
+  /** The window at a pixel and its nested parts there, from large to small. */
+  targets: (at: Point) => invoke<Rect[]>("overlay_targets", { x: at.x, y: at.y }),
   finish: (rect: Rect, action: CaptureAction) => invoke("finish_capture", { rect, action }),
   cancel: () => invoke("cancel_capture"),
   /** Tell the other displays that the selection now lives on this one. */

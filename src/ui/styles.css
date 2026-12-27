@@ -334,14 +334,29 @@ input[type="color"] {
   color: var(--muted);
 }
 
-.filmstrip {
+.captures {
   flex: none;
+  display: flex;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+}
+.open-gallery {
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+  width: 76px;
+  height: auto;
+  margin: 12px 0 12px 12px;
+  padding: 4px;
+  font-size: 12px;
+}
+.filmstrip {
+  flex: 1;
+  min-width: 0;
   display: flex;
   gap: 6px;
   padding: 8px;
   overflow-x: auto;
-  background: var(--panel);
-  border-top: 1px solid var(--border);
 }
 .filmstrip button {
   flex: none;
@@ -434,6 +449,57 @@ dialog {
 dialog::backdrop {
   background: rgb(0 0 0 / 0.45);
 }
+dialog.gallery {
+  width: 92vw;
+  height: 90vh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+}
+dialog.gallery[open] {
+  display: flex;
+  flex-direction: column;
+}
+dialog.gallery h2 {
+  margin: 0;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.gallery-close {
+  position: absolute;
+  top: 11px;
+  right: 14px;
+}
+.gallery-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  align-content: start;
+  gap: 10px;
+  padding: 14px;
+  overflow-y: auto;
+}
+.gallery-grid button {
+  flex-direction: column;
+  gap: 2px;
+  height: auto;
+  padding: 8px;
+  font-size: 12px;
+}
+.gallery-grid canvas {
+  width: 100%;
+  aspect-ratio: 8 / 5;
+  margin-bottom: 4px;
+  object-fit: scale-down;
+  border-radius: 3px;
+  background: var(--canvas);
+}
+.gallery-grid button[aria-current="true"] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
 dialog h2 {
   margin: 0 0 14px;
   font-size: 18px;
@@ -480,6 +546,24 @@ dialog h2 {
   outline: 1px solid var(--signal);
   box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.45);
   cursor: move;
+}
+.target {
+  position: absolute;
+  outline: 3px solid var(--signal);
+  outline-offset: -3px;
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.45);
+  pointer-events: none;
+}
+.target span {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  padding: 2px 8px;
+  color: #1c2223;
+  background: var(--signal);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 .handle {
   position: absolute;

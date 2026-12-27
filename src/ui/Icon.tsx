@@ -11,6 +11,7 @@ const PATHS = {
   undo: "M9 7L4 12l5 5M4 12h10a6 6 0 016 6",
   redo: "M15 7l5 5-5 5M20 12H10a6 6 0 00-6 6",
   settings: "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4",
+  gallery: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   close: "M6 6l12 12M18 6L6 18",
   delete: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
   front: "M4 4h11v11H4zM19 9v10H9",

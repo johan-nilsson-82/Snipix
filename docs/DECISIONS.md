@@ -25,3 +25,7 @@
    **Insert image** lists every open capture instead.
 9. **Minimal permissions.** The web UI may only use events and Snipix's own commands. The
    installer is per user and needs no administrator rights.
+10. **Window parts through UI Automation.** Windows are listed when the screen is captured, so they
+   match the frozen picture. Parts are looked up while pointing, with a time limit. A program that
+   does not describe its contents still offers its whole window. The picture is cut from the screen,
+   so anything covering the window is included. macOS and Linux only have dragging.

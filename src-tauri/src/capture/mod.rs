@@ -5,7 +5,20 @@
 mod cursor_windows;
 #[cfg(target_os = "macos")]
 mod permission_macos;
+#[cfg(windows)]
+mod targets_windows;
 mod xcap_provider;
+
+#[cfg(windows)]
+pub use targets_windows::{mark_as_overlay, parts_at, windows};
+#[cfg(not(windows))]
+pub fn windows() -> Vec<Window> {
+    Vec::new()
+}
+#[cfg(not(windows))]
+pub fn parts_at(_window: isize, _x: i32, _y: i32) -> Vec<Area> {
+    Vec::new()
+}
 
 use image::RgbaImage;
 use serde::Serialize;
@@ -32,6 +45,45 @@ impl Display {
         let (left, top) = (self.x as f64, self.y as f64);
         x >= left && y >= top && x < left + self.width as f64 && y < top + self.height as f64
     }
+}
+
+/// Rectangle in desktop units; `right` and `bottom` are just outside it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Area {
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+}
+
+impl Area {
+    pub fn is_empty(&self) -> bool {
+        self.right <= self.left || self.bottom <= self.top
+    }
+
+    pub fn contains(&self, x: i32, y: i32) -> bool {
+        x >= self.left && x < self.right && y >= self.top && y < self.bottom
+    }
+
+    pub fn size(&self) -> i64 {
+        i64::from(self.right - self.left) * i64::from(self.bottom - self.top)
+    }
+
+    pub fn within(&self, other: &Area) -> Area {
+        Area {
+            left: self.left.max(other.left),
+            top: self.top.max(other.top),
+            right: self.right.min(other.right),
+            bottom: self.bottom.min(other.bottom),
+        }
+    }
+}
+
+/// A window of another program at the time of the capture.
+#[derive(Debug, Clone)]
+pub struct Window {
+    pub handle: isize,
+    pub area: Area,
 }
 
 pub struct Frame {

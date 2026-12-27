@@ -1,7 +1,7 @@
 # Snipix
 
 Local-first screenshot and annotation tool built with Tauri 2, React and TypeScript.
-Press a shortcut and drag over a region: it is saved at once as `image1.png`, `image2.png`… and opens in the editor. No account, no network, no telemetry.
+Press a shortcut, then click a window or a part of it, or drag over any region: it is saved at once as `image1.png`, `image2.png`… and opens in the editor. No account, no network, no telemetry.
 
 **Status:** MVP, tested on Windows 11 only. The macOS and Linux code has never been compiled or run.
 See [docs/PROGRESS.md](docs/PROGRESS.md) for what has been tested.
@@ -10,12 +10,14 @@ See [docs/PROGRESS.md](docs/PROGRESS.md) for what has been tested.
 
 | Action | How |
 | --- | --- |
-| Capture a region | `Ctrl+Shift+S` (change it in Settings), tray menu, or **Capture region** |
+| Start a capture | `Ctrl+Shift+S` (change it in Settings), tray menu, or **Capture** |
+| Capture a window or a part of it | Point at it and click. Scroll up (or `Page Up`) for a larger part up to the whole window, down for a smaller one. Windows only |
+| Capture any region | Drag over it |
 | Cancel | `Esc`, right-click, or the shortcut again |
 | Place the pointer exactly | Arrows move it one pixel, also while dragging |
 | Adjust before saving | Turn on **Adjust the selection before saving** in Settings. Arrows move it, `Shift`+arrows move the right/bottom edge, `Alt`+arrows the left/top edge. Add `Ctrl` for 10 pixels |
 | Select by keyboard | Arrows, `Space` to start, arrows, `Enter` |
-| Magnifier zoom | Scroll wheel or `+` / `-` |
+| Magnifier zoom | `+` / `-` or `Ctrl`+wheel |
 | Whole display | `Ctrl+A` |
 | Save changes | `Ctrl+S` updates the same file, `Ctrl+Alt+S` saves as a new one |
 
@@ -32,7 +34,8 @@ Click a number to select it, drag a corner to resize it, or right-click it to ty
 **Number size** at the top changes only the digits. Right-clicking works on every annotation.
 
 The strip at the bottom shows saved screenshots, newest first; click one to open it,
-or drag it onto the open picture to insert it as a layer. Whatever you insert or draw outside the
+or drag it onto the open picture to insert it as a layer. **All** (or `G`) opens a gallery of every
+saved picture. Whatever you insert or draw outside the
 picture enlarges it, and the empty area is transparent.
 Annotations become part of the picture when saved, so a reopened file cannot undo them.
 

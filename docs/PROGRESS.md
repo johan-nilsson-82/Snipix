@@ -41,6 +41,9 @@ through the WebView2 debugging port.
 - Text font, bold, italic and underline.
 - Copying with a shadow: the clipboard held a transparent PNG and a bitmap on white (read back with
   Windows Forms, not pasted into other programs).
+- Selecting a window or a part of it: exact sizes for a test window on a 150% display, and parts
+  inside a page in Edge. Other programs were not checked one by one.
+- Gallery with 400 pictures.
 - Thumbnail strip: lists saved captures newest first, opens or switches to them without duplicates,
   updates after saving, and drops files deleted elsewhere.
 - Hidden start (`--hidden`): no window, and the shortcut captures and saves from there. The login entry is

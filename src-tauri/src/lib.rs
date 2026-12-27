@@ -84,6 +84,7 @@ pub fn run() {
             commands::overlay_frame,
             commands::overlay_ready,
             commands::overlay_focus,
+            commands::overlay_targets,
             commands::finish_capture,
             commands::cancel_capture,
             commands::take_capture,
@@ -107,7 +108,13 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let menu = Menu::with_items(
         app,
         &[
-            &MenuItem::with_id(app, "region", "Capture region", true, None::<&str>)?,
+            &MenuItem::with_id(
+                app,
+                "region",
+                "Capture window or region",
+                true,
+                None::<&str>,
+            )?,
             &MenuItem::with_id(app, "display", "Capture full display", true, None::<&str>)?,
             &PredefinedMenuItem::separator(app)?,
             &MenuItem::with_id(app, "open", "Open Snipix", true, None::<&str>)?,

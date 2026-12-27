@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 use crate::{
-    capture::Frame,
+    capture::{self, Area, Display, Frame, Window},
     commands,
     error::{AppError, AppResult},
     output, AppState, MAIN,
@@ -53,6 +53,8 @@ pub struct Rect {
 struct Active {
     id: u64,
     frames: Vec<(String, Frame)>,
+    /// Front to back, from the moment of the capture.
+    windows: Vec<Window>,
     restore_main: bool,
 }
 
@@ -101,6 +103,7 @@ pub fn start(app: &AppHandle, mode: Mode, delay: Duration) {
         *active = Some(Active {
             id,
             frames: Vec::new(),
+            windows: Vec::new(),
             restore_main,
         });
         id
@@ -131,6 +134,15 @@ fn run(app: &AppHandle, id: u64, mode: Mode, delay: Duration) -> AppResult<()> {
     }
 
     let include_cursor = state.settings.lock().unwrap().include_cursor;
+    let windows = capture::windows();
+    if let Ok(p) = app.cursor_position() {
+        // Browsers need a moment before they describe a page, so ask early.
+        let (x, y) = (p.x as i32, p.y as i32);
+        if let Some(window) = windows.iter().find(|w| w.area.contains(x, y)) {
+            let handle = window.handle;
+            thread::spawn(move || capture::parts_at(handle, x, y));
+        }
+    }
     let mut frames = state.provider.capture_displays(include_cursor)?;
     let current = frame_under_cursor(app, &frames);
 
@@ -150,7 +162,10 @@ fn run(app: &AppHandle, id: u64, mode: Mode, delay: Duration) -> AppResult<()> {
     {
         let mut active = state.sessions.active.lock().unwrap();
         match active.as_mut().filter(|a| a.id == id) {
-            Some(active) => active.frames = labels.iter().cloned().zip(frames).collect(),
+            Some(active) => {
+                active.frames = labels.iter().cloned().zip(frames).collect();
+                active.windows = windows;
+            }
             None => return Ok(()),
         }
     }
@@ -175,7 +190,7 @@ fn run(app: &AppHandle, id: u64, mode: Mode, delay: Duration) -> AppResult<()> {
     Ok(())
 }
 
-fn place(window: &WebviewWindow, display: &crate::capture::Display) {
+fn place(window: &WebviewWindow, display: &Display) {
     #[cfg(target_os = "macos")]
     {
         let _ = window.set_position(tauri::LogicalPosition::new(display.x, display.y));
@@ -222,9 +237,68 @@ pub fn overlay_ready(app: &AppHandle, window: &WebviewWindow) {
         }
     };
     let _ = window.show();
+    // Showing the window resets its style, so this has to come after it.
+    #[cfg(windows)]
+    if let Ok(handle) = window.hwnd() {
+        capture::mark_as_overlay(handle.0 as isize);
+    }
     if focus || app.webview_windows().len() == 2 {
         let _ = window.set_focus();
     }
+}
+
+/// What a click at this pixel of an overlay's frame could select: the window
+/// there and the nested parts of it, from large to small.
+pub fn targets(app: &AppHandle, label: &str, x: u32, y: u32) -> Vec<Rect> {
+    let (display, x, y, window) = {
+        let sessions = &app.state::<AppState>().sessions;
+        let active = sessions.active.lock().unwrap();
+        let Some(active) = active.as_ref() else {
+            return Vec::new();
+        };
+        let Some((_, frame)) = active.frames.iter().find(|(l, _)| l == label) else {
+            return Vec::new();
+        };
+        let display = frame.display.clone();
+        let (x, y) = (display.x + x as i32, display.y + y as i32);
+        match active.windows.iter().find(|w| w.area.contains(x, y)) {
+            Some(window) => (display, x, y, window.clone()),
+            None => return Vec::new(),
+        }
+    };
+    let mut areas = vec![window.area];
+    areas.extend(capture::parts_at(window.handle, x, y));
+    nested(&areas, &display)
+}
+
+/// Clip each area to the one around it and to the display, and leave out
+/// repeated and tiny ones.
+fn nested(areas: &[Area], display: &Display) -> Vec<Rect> {
+    const SMALLEST: u32 = 12;
+    let mut outer = Area {
+        left: display.x,
+        top: display.y,
+        right: display.x + display.width as i32,
+        bottom: display.y + display.height as i32,
+    };
+    let mut rects: Vec<Rect> = Vec::new();
+    for area in areas {
+        let area = area.within(&outer);
+        if area.is_empty() {
+            break;
+        }
+        outer = area;
+        let rect = Rect {
+            x: (area.left - display.x) as u32,
+            y: (area.top - display.y) as u32,
+            width: (area.right - area.left) as u32,
+            height: (area.bottom - area.top) as u32,
+        };
+        if rect.width >= SMALLEST && rect.height >= SMALLEST && rects.last() != Some(&rect) {
+            rects.push(rect);
+        }
+    }
+    rects
 }
 
 pub fn finish(app: &AppHandle, label: &str, rect: Rect, action: Action) -> AppResult<()> {
@@ -327,7 +401,6 @@ pub fn crop(image: &RgbaImage, rect: Rect) -> AppResult<RgbaImage> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::capture::Display;
 
     #[test]
     fn crop_keeps_exact_pixel_offsets() {
@@ -367,6 +440,41 @@ mod tests {
             )
             .is_err());
         }
+    }
+
+    #[test]
+    fn window_parts_are_clipped_to_the_display() {
+        let display = Display {
+            name: String::new(),
+            x: -100,
+            y: 0,
+            width: 100,
+            height: 80,
+            scale: 1.0,
+            primary: false,
+        };
+        let area = |left, top, right, bottom| Area {
+            left,
+            top,
+            right,
+            bottom,
+        };
+        let areas = [
+            area(-120, -10, 50, 60), // window reaching over two edges
+            area(-120, -10, 50, 60), // same again
+            area(-90, 10, -40, 90),  // reaches out of the window
+            area(-80, 20, -75, 25),  // tiny
+        ];
+        let rect = |x, y, width, height| Rect {
+            x,
+            y,
+            width,
+            height,
+        };
+        assert_eq!(
+            nested(&areas, &display),
+            [rect(0, 0, 100, 60), rect(10, 10, 50, 50)]
+        );
     }
 
     #[test]

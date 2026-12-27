@@ -140,15 +140,14 @@ pub struct SavedCapture {
     pub modified: u64,
 }
 
-/// The newest saved captures first. A folder that does not exist yet is empty.
-pub fn list_captures(folder: &Path, limit: usize) -> AppResult<Vec<SavedCapture>> {
+/// All saved captures, newest first. A folder that does not exist yet is empty.
+pub fn list_captures(folder: &Path) -> AppResult<Vec<SavedCapture>> {
     let mut files: Vec<_> = match numbered_files(folder) {
         Ok(files) => files.collect(),
         Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
         Err(e) => return Err(file_error(folder, e)),
     };
     files.sort_by_key(|(number, _)| Reverse(*number));
-    files.truncate(limit);
     Ok(files
         .into_iter()
         .map(|(_, entry)| SavedCapture {
@@ -276,17 +275,18 @@ mod tests {
     #[test]
     fn saved_captures_are_listed_newest_first_and_can_be_read() {
         let dir = std::env::temp_dir().join(format!("snipix-list-{}", std::process::id()));
-        assert!(list_captures(&dir, 9).unwrap().is_empty());
+        assert!(list_captures(&dir).unwrap().is_empty());
         for _ in 0..11 {
             save_numbered(&sample(), &dir).unwrap();
         }
         fs::write(dir.join("holiday.png"), "").unwrap();
-        let names: Vec<_> = list_captures(&dir, 3)
+        let names: Vec<_> = list_captures(&dir)
             .unwrap()
             .into_iter()
             .map(|c| c.name)
             .collect();
-        assert_eq!(names, ["image11.png", "image10.png", "image9.png"]);
+        assert_eq!(names.len(), 11);
+        assert_eq!(names[..3], ["image11.png", "image10.png", "image9.png"]);
         assert_eq!(read_capture(&dir, "image2.png").unwrap().0, sample());
         for name in [
             "holiday.png",
