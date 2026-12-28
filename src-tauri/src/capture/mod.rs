@@ -6,14 +6,22 @@ mod cursor_windows;
 #[cfg(target_os = "macos")]
 mod permission_macos;
 #[cfg(windows)]
+mod source_windows;
+#[cfg(windows)]
 mod targets_windows;
 mod xcap_provider;
 
+#[cfg(windows)]
+pub use source_windows::source;
 #[cfg(windows)]
 pub use targets_windows::{active_display, mark_as_overlay, parts_at, windows};
 #[cfg(not(windows))]
 pub fn windows() -> Vec<Window> {
     Vec::new()
+}
+#[cfg(not(windows))]
+pub fn source(_window: &Window) -> Source {
+    Source::default()
 }
 #[cfg(not(windows))]
 pub fn active_display() -> Option<(i32, i32)> {
@@ -89,6 +97,19 @@ impl Area {
 pub struct Window {
     pub handle: isize,
     pub area: Area,
+    #[cfg(windows)]
+    pub title: String,
+    /// Path of the program, unless Windows does not tell.
+    #[cfg(windows)]
+    pub program: Option<String>,
+}
+
+/// Where a window comes from. Texts are empty if they are not known.
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct Source {
+    pub name: String,
+    pub file: String,
+    pub title: String,
 }
 
 pub struct Frame {

@@ -11,7 +11,7 @@ See [docs/PROGRESS.md](docs/PROGRESS.md) for what has been tested.
 | Action | How |
 | --- | --- |
 | Start a capture | `Ctrl+Shift+S` (change it in Settings), tray menu, or **Capture** |
-| Capture a window or a part of it | Point at it and click. Scroll up (or `Page Up`) for a larger part up to the whole window, down for a smaller one. Windows only |
+| Capture a window or a part of it | Point at it and click. Scroll up (or `Page Up`) for a larger part up to the whole window, down for a smaller one. The box by the pointer names the program the window belongs to, which also tells where a pop-up comes from. Windows only |
 | Capture any region | Drag over it |
 | Cancel | `Esc`, right-click, or the shortcut again |
 | Place the pointer exactly | Arrows move it one pixel, also while dragging |

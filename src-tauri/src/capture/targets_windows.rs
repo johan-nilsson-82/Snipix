@@ -35,7 +35,7 @@ use windows::{
     },
 };
 
-use super::{Area, Window};
+use super::{source_windows, Area, Window};
 
 /// Deep trees and slow programs must not make the highlight lag behind.
 const TIME_LIMIT: Duration = Duration::from_millis(300);
@@ -54,6 +54,8 @@ unsafe extern "system" fn collect(hwnd: HWND, found: LPARAM) -> BOOL {
         found.push(Window {
             handle: hwnd.0 as isize,
             area,
+            title: source_windows::title(hwnd),
+            program: source_windows::program(hwnd),
         });
     }
     true.into()

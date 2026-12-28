@@ -18,7 +18,7 @@ import {
   toPixel,
 } from "../core/selection";
 import type { Point, Rect } from "../core/types";
-import { api, errorMessage, on, overlayApi } from "../platform/api";
+import { api, errorMessage, on, overlayApi, type Source } from "../platform/api";
 import { paint } from "../platform/images";
 
 type Drag =
@@ -64,6 +64,7 @@ export function Overlay({ label }: { label: string }) {
   const [active, setActive] = useState(false);
   /** The window under the pointer and its nested parts, from large to small. */
   const [targets, setTargets] = useState<Rect[]>([]);
+  const [source, setSource] = useState<Source | null>(null);
   /** Steps up from the smallest part; the mouse wheel changes it. */
   const [up, setUp] = useState(0);
   const target = targetAt(targets, up);
@@ -142,8 +143,11 @@ export function Overlay({ label }: { label: string }) {
       asking.current = true;
       while (wanted.current) {
         const at: Point = wanted.current;
-        const found = await overlayApi.targets(at).catch(() => []);
-        if (wanted.current) setTargets(found);
+        const found = await overlayApi.targets(at).catch(() => null);
+        if (wanted.current) {
+          setTargets(found?.rects ?? []);
+          setSource(found?.source ?? null);
+        }
         if (wanted.current === at) wanted.current = null;
       }
       asking.current = false;
@@ -161,7 +165,7 @@ export function Overlay({ label }: { label: string }) {
     const area =
       target && inside(target)
         ? target
-        : targetAt(await overlayApi.targets(at).catch(() => []), up);
+        : targetAt((await overlayApi.targets(at).catch(() => null))?.rects ?? [], up);
     if (adjust) setRect(area);
     else finish(area);
   };
@@ -205,8 +209,8 @@ export function Overlay({ label }: { label: string }) {
       } else if (e.key === " " && !drag && !same) {
         setDrag({ kind: "span", anchor: cursor, pointer: false });
         setRect(spanRect(cursor, cursor));
-      } else if (e.key === "+" || e.key === "-") {
-        changeZoom(e.key === "+" ? 1 : -1);
+      } else if (["+", "=", "-"].includes(e.key)) {
+        changeZoom(e.key === "-" ? -1 : 1);
       } else if (ctrl && e.key.toLowerCase() === "a") {
         setDrag(null);
         const all = reshape({ x: 0, y: 0, ...frame }, ratio, frame);
@@ -302,7 +306,8 @@ export function Overlay({ label }: { label: string }) {
     width: rect.width * css,
     height: rect.height * css,
   };
-  const loupeSize = { width: LOUPE, height: LOUPE + 48 };
+  const program = rect || !target ? null : source;
+  const loupeSize = { width: LOUPE, height: LOUPE + 48 + (program ? 76 : 0) };
   const pointer = { x: (cursor.x + 0.5) * css, y: (cursor.y + 0.5) * css };
   const showLoupe = frame && active && (!same || drag?.kind === "span");
 
@@ -372,6 +377,7 @@ export function Overlay({ label }: { label: string }) {
           at={cursor}
           rect={rect}
           zoom={zoom}
+          source={program}
           position={placeBeside(pointer, loupeSize, viewport)}
         />
       )}
@@ -471,9 +477,12 @@ function Loupe(props: {
   at: Point;
   rect: Rect | null;
   zoom: number;
+  /** The program of the marked window. */
+  source: Source | null;
   position: Point;
 }) {
-  const { frame, at, rect, zoom, position } = props;
+  const { frame, at, rect, zoom, source, position } = props;
+  const program = source && (source.name || source.file || "Unknown program");
   const ref = useRef<HTMLCanvasElement>(null);
   const [color, setColor] = useState("");
 
@@ -538,11 +547,18 @@ function Loupe(props: {
         <span>{zoom}×</span>
       </div>
       <div className="numbers">
-        <span>{rect ? `at ${rect.x}, ${rect.y}` : "+ and − zoom"}</span>
+        <span>{rect ? `at ${rect.x}, ${rect.y}` : "+ − magnify"}</span>
         <span>
           <i style={{ background: color }} /> {color}
         </span>
       </div>
+      {source && (
+        <div className="program">
+          <strong>{program}</strong>
+          {source.file && source.file !== program && <span>{source.file}</span>}
+          {source.title && source.title !== program && <span>{source.title}</span>}
+        </div>
+      )}
     </div>
   );
 }

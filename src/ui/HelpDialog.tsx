@@ -36,7 +36,7 @@ const selecting = (parts: boolean): Entry[] => [
   ["Ctrl+A", "Take the whole display"],
   ["Arrows", "Move the pointer one pixel"],
   ["Space, Enter", "Start and finish an area without the mouse"],
-  ["+ or -", "Zoom the magnifier"],
+  ["+ or -", "Magnify more or less in the small view by the pointer"],
   ["Esc", "Cancel"],
 ];
 

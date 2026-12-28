@@ -721,7 +721,7 @@ dialog h2 {
   box-shadow: 0 4px 18px rgb(0 0 0 / 0.5);
 }
 .loupe {
-  height: 224px;
+  min-height: 224px;
   overflow: hidden;
   pointer-events: none;
   font-size: 12px;
@@ -733,6 +733,26 @@ dialog h2 {
   display: flex;
   justify-content: space-between;
   padding: 3px 8px 0;
+}
+.loupe .program {
+  display: block;
+  margin-top: 5px;
+  padding-bottom: 6px;
+  border-top: 1px solid #465152;
+}
+.program strong {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--signal);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.program span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .loupe i {
   display: inline-block;

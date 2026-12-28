@@ -97,6 +97,10 @@ export const api = {
   quit: () => invoke("quit"),
 };
 
+/** The program of a window. Texts are empty if they are not known. */
+export type Source = { name: string; file: string; title: string };
+export type Targets = { rects: Rect[]; source: Source };
+
 /** Only valid inside an overlay window; Rust identifies it by its label. */
 export const overlayApi = {
   /** What happens with the selection; null once the capture has ended. */
@@ -107,7 +111,7 @@ export const overlayApi = {
   ready: () => invoke("overlay_ready"),
   focus: () => invoke("overlay_focus"),
   /** The window at a pixel and its nested parts there, from large to small. */
-  targets: (at: Point) => invoke<Rect[]>("overlay_targets", { x: at.x, y: at.y }),
+  targets: (at: Point) => invoke<Targets | null>("overlay_targets", { x: at.x, y: at.y }),
   finish: (rect: Rect) => invoke("finish_capture", { rect }),
   cancel: () => invoke("cancel_capture"),
   /** Tell the other displays that the selection now lives on this one. */

@@ -120,6 +120,12 @@ Shift, and double clicks. The button is now a trash can that becomes a cross whi
 The Dock icon is there only while the window is open. **Type-checked, not run on a Mac**: check closing and opening the
 window, starting at login, opening Snipix again from Applications, and a capture while the window is closed.
 
+## Which program a window belongs to (2026-12-28)
+
+On the user's computer all 10 open windows gave a program and its file name (an ignored test, run by hand). The box by
+the pointer was tested in headless Edge with a stand-in for the native side, as were the + and - keys. Not seen in the
+real program, and not tried with Store apps or programs run as administrator.
+
 ## macOS disk image (2026-12-28)
 
 The background, sizes and positions were checked on Windows with a drawn preview and against Tauri's configuration

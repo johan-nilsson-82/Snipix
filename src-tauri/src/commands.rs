@@ -111,7 +111,7 @@ pub async fn overlay_targets(
     window: WebviewWindow,
     x: u32,
     y: u32,
-) -> AppResult<Vec<Rect>> {
+) -> AppResult<Option<session::Targets>> {
     let label = window.label().to_owned();
     in_background(move || session::targets(&app, &label, x, y)).await
 }

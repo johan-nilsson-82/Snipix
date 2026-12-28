@@ -351,28 +351,31 @@ pub fn overlay_ready(app: &AppHandle, window: &WebviewWindow) {
     }
 }
 
+#[derive(Serialize)]
+pub struct Targets {
+    rects: Vec<Rect>,
+    source: capture::Source,
+}
+
 /// What a click at this pixel of an overlay's frame could select: the window
 /// there and the nested parts of it, from large to small.
-pub fn targets(app: &AppHandle, label: &str, x: u32, y: u32) -> Vec<Rect> {
+pub fn targets(app: &AppHandle, label: &str, x: u32, y: u32) -> Option<Targets> {
     let (display, x, y, window) = {
         let sessions = &app.state::<AppState>().sessions;
         let active = sessions.active.lock().unwrap();
-        let Some(active) = active.as_ref() else {
-            return Vec::new();
-        };
-        let Some((_, frame)) = active.frames.iter().find(|(l, _)| l == label) else {
-            return Vec::new();
-        };
+        let active = active.as_ref()?;
+        let (_, frame) = active.frames.iter().find(|(l, _)| l == label)?;
         let display = frame.display.clone();
         let (x, y) = (display.x + x as i32, display.y + y as i32);
-        match active.windows.iter().find(|w| w.area.contains(x, y)) {
-            Some(window) => (display, x, y, window.clone()),
-            None => return Vec::new(),
-        }
+        let window = active.windows.iter().find(|w| w.area.contains(x, y))?;
+        (display, x, y, window.clone())
     };
     let mut areas = vec![window.area];
     areas.extend(capture::parts_at(window.handle, x, y));
-    nested(&areas, &display)
+    Some(Targets {
+        rects: nested(&areas, &display),
+        source: capture::source(&window),
+    })
 }
 
 /// Clip each area to the one around it and to the display, and leave out
