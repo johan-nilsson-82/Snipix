@@ -162,6 +162,12 @@ scroll bars, and dragging Snipix to Applications.
 The user installed the disk image built by GitHub on a Mac and reported that Snipix works well there. Installing took some
 extra steps because of the security warning. Which features were tried was not recorded one by one.
 
+## Version 0.1.1: only in the tray, and settings in boxes (2026-12-29)
+
+The setting that also keeps the open window out of the taskbar and the Dock: the box in Settings was tested in headless
+Edge with a stand-in for the native side. **The taskbar and the Dock themselves have not been looked at.** The
+boxes in Settings and the start page were also only checked there.
+
 ## Not tested
 
 - Same area in the real program: the shortcut, the tray menu, two real displays, and the stored file.

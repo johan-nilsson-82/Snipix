@@ -432,6 +432,10 @@ input[type="color"] {
   max-width: 52ch;
   margin: 0;
 }
+/* Room for the boxes around keys on lines above each other. */
+.start p:has(kbd) {
+  line-height: 2.1;
+}
 .start section {
   display: grid;
   justify-items: center;
@@ -448,6 +452,7 @@ kbd {
   border-radius: 5px;
   background: var(--panel);
   font: inherit;
+  white-space: nowrap;
 }
 .notice {
   position: fixed;
@@ -1074,4 +1079,30 @@ dialog.help-dialog {
 .help-dialog .buttons .hint {
   margin-right: auto;
   align-self: center;
+}
+.settings fieldset {
+  min-width: 0;
+  margin: 0 0 10px;
+  padding: 0 14px 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.settings legend {
+  padding: 0 6px;
+  font-weight: 600;
+}
+.settings .row {
+  margin: 3px 0;
+}
+.settings .hint {
+  margin: 4px 0 6px;
+  font-size: 12px;
+}
+.settings .buttons {
+  position: sticky;
+  bottom: -20px;
+  margin: 0 -20px -20px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+  background: var(--panel);
 }

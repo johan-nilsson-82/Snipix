@@ -96,5 +96,5 @@ jobs:
           cd out
           sha256sum -- * > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "Snipix ${GITHUB_REF_NAME#v}" \
-            --notes "Tested on Windows 11. The macOS version has only been tried briefly, and the Linux version never. The files are not signed, so Windows and macOS warn about them." \
+            --notes "A simple screenshot and annotation tool that works offline. Works on Windows 11 and macOS. The Linux version has been built but never tried. The files are not signed, so Windows and macOS warn about them the first time. See Install in the README for what to do." \
             -- *

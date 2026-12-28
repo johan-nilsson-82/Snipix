@@ -503,7 +503,7 @@ fn main_window(app: &AppHandle) -> Option<WebviewWindow> {
 }
 
 /// On macOS the Dock and the menu bar show Snipix only while its window is open.
-/// Windows and Linux do this by themselves.
+/// The taskbars of Windows and Linux do this by themselves.
 pub fn show_in_dock(app: &AppHandle, visible: bool) {
     #[cfg(target_os = "macos")]
     let _ = app.set_activation_policy(if visible {
@@ -517,7 +517,11 @@ pub fn show_in_dock(app: &AppHandle, visible: bool) {
 
 pub fn show_main(app: &AppHandle) {
     if let Some(window) = main_window(app) {
-        show_in_dock(app, true);
+        let tray_only = app.state::<AppState>().settings.lock().unwrap().tray_only;
+        show_in_dock(app, !tray_only);
+        let _ = window.set_skip_taskbar(tray_only);
+        // A minimized window would have no place to come back from.
+        let _ = window.set_minimizable(!tray_only);
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();

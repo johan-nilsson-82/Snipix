@@ -82,6 +82,7 @@ In the editor: `V` select, `A` arrow, `L` line, `R` box, `T` text, `N` numbered 
 the middle mouse button pans. Snipix starts in the tray when you sign in, so the shortcut works in any
 program (turn this off in Settings). Closing the window keeps it running with only its icon in the
 tray (the menu bar on a Mac, without a Dock icon); quit from the tray menu.
+A setting also keeps the open window out of the taskbar or the Dock; click the tray icon to bring it to the front.
 
 ## Develop
 

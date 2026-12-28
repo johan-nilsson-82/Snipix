@@ -26,6 +26,8 @@ pub struct Settings {
     pub adjust_selection: bool,
     /// Start in the tray at login, so the shortcut is always available.
     pub autostart: bool,
+    /// Never in the taskbar or the Dock, also while the window is open.
+    pub tray_only: bool,
 }
 
 impl Default for Settings {
@@ -42,6 +44,7 @@ impl Default for Settings {
             save_dir: None,
             adjust_selection: false,
             autostart: true,
+            tray_only: false,
         }
     }
 }

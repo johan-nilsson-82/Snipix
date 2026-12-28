@@ -30,6 +30,8 @@ export interface Settings {
   /** Fine-tune the selection instead of saving on mouse release. */
   adjustSelection: boolean;
   autostart: boolean;
+  /** Never in the taskbar or the Dock, also while the window is open. */
+  trayOnly: boolean;
 }
 
 export interface SavedCapture {

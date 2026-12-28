@@ -53,6 +53,10 @@ pub async fn set_settings(app: AppHandle, settings: Settings) -> AppResult<Setti
     }
     settings::store(&app, &settings)?;
     *state.settings.lock().unwrap() = settings.clone();
+    if settings.tray_only != previous.tray_only {
+        // The settings are open in this window, so it is visible.
+        session::show_main(&app);
+    }
     Ok(settings)
 }
 
