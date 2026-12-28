@@ -594,15 +594,111 @@ dialog.text-dialog.wide {
   padding: 3px;
 }
 .gallery-grid {
+  --tile: 190px;
   outline: none;
   flex: 1;
   min-height: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  align-content: start;
-  gap: 10px;
-  padding: 14px;
+  padding: 0 14px 14px;
   overflow-y: auto;
+}
+.gallery-grid.months {
+  --tile: 130px;
+}
+.gallery-grid.years {
+  --tile: 76px;
+}
+.gallery-grid h3 {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  margin: 0;
+  background: var(--panel);
+  font-size: 15px;
+}
+.gallery-grid h3 span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: normal;
+}
+.gallery-grid h3 button {
+  margin-left: -8px;
+  padding: 3px 8px;
+  border-color: transparent;
+  font-size: 15px;
+  font-weight: inherit;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--tile), 1fr));
+  gap: 10px;
+  padding-bottom: 12px;
+}
+.years .tiles {
+  gap: 4px;
+}
+.years .tile > button:first-child {
+  padding: 3px;
+}
+.years .tile strong,
+.years .tile > button:first-child span:not(.video-thumbnail) {
+  display: none;
+}
+.years .tile canvas {
+  margin: 0;
+}
+/* Small pictures only show their controls when they are pointed at. */
+.years .tile input,
+.gallery-grid.years .tile > .tile-delete {
+  top: 5px;
+  width: 18px;
+  height: 18px;
+  padding: 3px;
+}
+.years .tile input {
+  left: 5px;
+}
+.gallery-grid.years .tile > .tile-delete {
+  right: 5px;
+}
+.years .tile:not(:hover, :focus-within) :is(.tile-delete, input:not(:checked)) {
+  opacity: 0;
+}
+.levels {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  display: flex;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  translate: -50%;
+}
+.levels legend {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+.levels button {
+  border-radius: 0;
+}
+.levels button:not(:last-child) {
+  border-right: 0;
+}
+.levels button:first-of-type {
+  border-radius: 6px 0 0 6px;
+}
+.levels button:last-child {
+  border-radius: 0 6px 6px 0;
+}
+.levels button[aria-pressed="true"] {
+  color: #fff;
+  background: var(--accent);
 }
 .gallery-grid button {
   flex-direction: column;

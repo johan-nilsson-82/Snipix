@@ -126,7 +126,12 @@ On the user's computer all 10 open windows gave a program and its file name (an 
 the pointer was tested in headless Edge with a stand-in for the native side, as were the + and - keys. The user reported that + and - do
 nothing while the wheel works, so the capture window lacked the keyboard. It now asks for it more firmly and again when
 the mouse moves. On a separate invisible desktop, a test copy gets the keyboard on both displays; the refusal by Windows
-could not be reproduced there. The program name was not seen in the real program, and not tried with Store apps or programs run as administrator.
+could not be reproduced there. The user confirmed that the keys work now. The program name was not seen in the real program, and not tried with Store apps or programs run as administrator.
+
+## Gallery by date (2026-12-28)
+
+Dates and grouping are unit tested. Zooming with Ctrl+wheel and the buttons, keeping the place, and clicking a month or
+year were tested in headless Edge with 150 made-up pictures. Not seen in the real program or on a Mac.
 
 ## macOS disk image (2026-12-28)
 

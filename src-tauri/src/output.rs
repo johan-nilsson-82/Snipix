@@ -238,6 +238,8 @@ pub struct SavedCapture {
     pub path: PathBuf,
     /// Milliseconds since 1970; tells the UI when a thumbnail is outdated.
     pub modified: u64,
+    /// When it was taken; saving changes does not alter this.
+    pub created: u64,
 }
 
 /// All saved captures, newest first. A folder that does not exist yet is empty.
@@ -251,20 +253,23 @@ pub fn list_captures(folder: &Path) -> AppResult<Vec<SavedCapture>> {
         .map(|(kind, number, entry)| {
             let (created, modified) = entry.metadata().map_or((0, 0), |m| {
                 let modified = millis(m.modified());
-                (m.created().map_or(modified, |t| millis(Ok(t))), modified)
+                // A file that was copied is newer than its contents.
+                let created = m.created().map_or(modified, |t| millis(Ok(t)));
+                (created.min(modified), modified)
             });
             let capture = SavedCapture {
                 kind,
                 name: entry.file_name().to_string_lossy().into_owned(),
                 path: entry.path(),
                 modified,
+                created,
             };
-            (created, number, capture)
+            (number, capture)
         })
         .collect();
     // Each kind counts separately, so the number alone gives no order.
-    files.sort_by_key(|(created, number, _)| Reverse((*created, *number)));
-    Ok(files.into_iter().map(|(_, _, capture)| capture).collect())
+    files.sort_by_key(|(number, capture)| Reverse((capture.created, *number)));
+    Ok(files.into_iter().map(|(_, capture)| capture).collect())
 }
 
 fn millis(time: std::io::Result<SystemTime>) -> u64 {

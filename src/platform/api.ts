@@ -37,6 +37,8 @@ export interface SavedCapture {
   name: string;
   path: string;
   modified: number;
+  /** When it was taken, in milliseconds; saving changes does not alter this. */
+  created: number;
 }
 
 /** A language text can be read in. */

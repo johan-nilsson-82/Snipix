@@ -41,6 +41,7 @@ const selecting = (parts: boolean): Entry[] => [
 ];
 
 const GALLERY: Entry[] = [
+  ["Ctrl+wheel", "Show days, months or years"],
   ["Shift+click", "Tick several in a row"],
   ["Ctrl+A", "Tick all"],
   ["Delete", "Move the ticked ones to the Recycle Bin or Trash"],
