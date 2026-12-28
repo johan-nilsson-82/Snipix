@@ -104,6 +104,12 @@ box returning to the saved place. Choosing the display and its fallback are unit
 An ignored test, run by hand, saved a picture as a file and read it back from the real Windows clipboard. The whole
 way from the shortcut to the clipboard has not been run in the program.
 
+## Deleting from the gallery (0.1.1, 2026-12-28)
+
+The user ran 0.1.0 on a Mac: it worked, except that pictures in the gallery could not be deleted. 0.1.1 no longer asks
+Finder to delete, listens for the delete key of a Mac, and has a delete button on every picture. The buttons and keys
+were tested in headless Edge with a stand-in for the native side. Deleting has not been tried on a Mac again.
+
 ## Not tested
 
 - Same area in the real program: the shortcut, the tray menu, two real displays, and the stored file.
@@ -115,7 +121,7 @@ way from the shortcut to the clipboard has not been run in the program.
 - Deleting from a drive without a Recycle Bin, where Windows should ask first.
 - Copying text from photos, handwriting, or tables in real programs. Pasting the copied columns into Excel.
 - Clicking through the installer's windows, SmartScreen warnings, and a machine without WebView2.
-- macOS and Linux: never run. The macOS code was type-checked from Windows for 0.1.0.
+- Linux: built by GitHub, never run. macOS: only the user's short try of 0.1.0.
 - Displays left of or above the primary one (only unit tested), and changing displays mid-capture.
 - Tray menu clicks, the quit warning, capture delay, and the crop tool in the running app.
 - Choosing the folder and Save as through their Windows dialogs, and recording Print Screen as shortcut.

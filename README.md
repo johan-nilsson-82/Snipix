@@ -3,7 +3,7 @@
 Local-first screenshot and annotation tool built with Tauri 2, React and TypeScript.
 Press a shortcut, then click a window or a part of it, or drag over any region: it is copied to the clipboard, saved at once as `image1.png`, `image2.png`… and opens in the editor. No account, no network, no telemetry.
 
-**Status:** MVP, tested on Windows 11 only. The macOS and Linux versions are built by GitHub but nobody has run them yet.
+**Status:** MVP, tested on Windows 11. The macOS version has only been tried briefly, and the Linux version never.
 See [docs/PROGRESS.md](docs/PROGRESS.md) for what has been tested.
 
 ## Use
@@ -49,8 +49,8 @@ ring, a raised look, or keeps it flat. Right-clicking works on every annotation.
 
 The strip at the bottom shows saved screenshots, newest first; click one to open it,
 or drag it onto the open picture to insert it as a layer. **All** (or `G`) opens a gallery of every
-saved picture. Tick pictures there (`Shift` for a range, `Ctrl+A` for all) and press **Delete** to move
-them to the Recycle Bin. Whatever you insert or draw outside the
+saved picture. The red ✕ on a picture moves it to the Recycle Bin (Trash on a Mac). For several, tick them
+(`Shift` for a range, `Ctrl+A` for all) and press **Delete**. Whatever you insert or draw outside the
 picture enlarges it, and the empty area is transparent.
 Annotations become part of the picture when saved, so a reopened file cannot undo them.
 

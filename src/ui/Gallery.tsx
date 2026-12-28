@@ -21,6 +21,7 @@ export function Gallery(props: {
   const [busy, setBusy] = useState(false);
   /** Where a range starts when Shift is held. */
   const last = useRef<string | null>(null);
+  const grid = useRef<HTMLDivElement>(null);
   // Files can disappear while the gallery is open.
   const chosen = captures.filter((c) => ticked.has(c.path));
 
@@ -38,23 +39,30 @@ export function Gallery(props: {
     setMessage("");
   };
 
-  const remove = async () => {
-    if (busy || chosen.length === 0) return;
+  const remove = async (targets: SavedCapture[]) => {
+    if (busy || targets.length === 0) return;
     setBusy(true);
-    setMessage(await onDelete(chosen));
+    setMessage(await onDelete(targets));
     setBusy(false);
+    // The button that had the focus is gone; the shortcuts should keep working.
+    grid.current?.focus();
   };
 
   return (
     <Dialog title={`All pictures (${captures.length})`} className="gallery" onClose={onClose}>
       <div className="gallery-actions">
-        <span role="status">{chosen.length > 0 ? `${chosen.length} selected` : message}</span>
+        <span role="status">{message || (chosen.length > 0 && `${chosen.length} selected`)}</span>
         {chosen.length > 0 && (
           <>
             <button type="button" onClick={() => setTicked(new Set())}>
               Clear
             </button>
-            <button type="button" className="primary" disabled={busy} onClick={remove}>
+            <button
+              type="button"
+              className="primary"
+              disabled={busy}
+              onClick={() => remove(chosen)}
+            >
               Delete
             </button>
           </>
@@ -65,12 +73,16 @@ export function Gallery(props: {
       </div>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: shortcuts for the controls inside */}
       <div
+        ref={grid}
+        tabIndex={-1}
         className="gallery-grid"
         onKeyDown={(e) => {
-          if (e.key === "Delete") void remove();
+          // The delete key of a Mac is called Backspace.
+          if (e.key === "Delete" || e.key === "Backspace") void remove(chosen);
           if (e.key.toLowerCase() === "a" && (e.ctrlKey || e.metaKey)) {
             e.preventDefault();
             setTicked(new Set(captures.map((c) => c.path)));
+            setMessage("");
           }
         }}
       >
@@ -95,6 +107,16 @@ export function Gallery(props: {
                 tick(capture, e.target.checked, (e.nativeEvent as MouseEvent).shiftKey)
               }
             />
+            <button
+              type="button"
+              className="tile-delete"
+              aria-label={`Delete ${captureTitle(capture)}`}
+              title="Delete"
+              disabled={busy}
+              onClick={() => remove([capture])}
+            >
+              <Icon name="close" />
+            </button>
           </div>
         ))}
         {captures.length === 0 && <p>No pictures.</p>}

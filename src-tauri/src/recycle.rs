@@ -53,7 +53,15 @@ pub fn recycle(files: &[PathBuf], owner: isize) -> Result<(), String> {
 
 #[cfg(not(windows))]
 pub fn recycle(files: &[PathBuf], _owner: isize) -> Result<(), String> {
-    trash::delete_all(files).map_err(|e| e.to_string())
+    #[allow(unused_mut)]
+    let mut trash = trash::TrashContext::new();
+    // The default asks Finder to do it, which macOS can refuse without a permission.
+    #[cfg(target_os = "macos")]
+    {
+        use trash::macos::{DeleteMethod, TrashContextExtMacos};
+        trash.set_delete_method(DeleteMethod::NsFileManager);
+    }
+    trash.delete_all(files).map_err(|e| e.to_string())
 }
 
 #[cfg(all(test, windows))]

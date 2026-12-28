@@ -43,7 +43,7 @@ const selecting = (parts: boolean): Entry[] => [
 const GALLERY: Entry[] = [
   ["Shift+click", "Tick several in a row"],
   ["Ctrl+A", "Tick all"],
-  ["Delete", "Move the ticked ones to the Recycle Bin"],
+  ["Delete", "Move the ticked ones to the Recycle Bin or Trash"],
 ];
 
 export function HelpDialog(props: {
