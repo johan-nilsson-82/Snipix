@@ -1,11 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { fromText, type Grid, isTable } from "../core/layout";
-import { shortTitle } from "../core/names";
+import { fileTitle, stampOf } from "../core/names";
 import { api, type SavedCapture } from "../platform/api";
 import { paint } from "../platform/images";
 
-/** Its name for display, without extension and date. */
-export const captureTitle = (capture: SavedCapture) => shortTitle(capture.name);
+/** Its name without extension. */
+export const captureTitle = (capture: SavedCapture) => fileTitle(capture.name);
+
+/** The name in a narrow place: the date stays together on one line. */
+export function CaptureName({ capture }: { capture: SavedCapture }) {
+  const title = captureTitle(capture);
+  const stamp = stampOf(title);
+  if (!stamp) return title;
+  return (
+    <>
+      {title.slice(0, -stamp.length)}
+      <span className="stamp">{stamp}</span>
+    </>
+  );
+}
 
 /** When it was taken, where the year is clear or does not matter. */
 export const dayFormat = new Intl.DateTimeFormat(undefined, {

@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { fileTitle } from "../core/names";
 import { errorMessage, type SavedCapture } from "../platform/api";
 import { Dialog } from "./Dialog";
 import { Icon } from "./Icon";
@@ -11,7 +10,7 @@ export function RenameDialog(props: {
   onClose: () => void;
 }) {
   const { capture, onRename, onClose } = props;
-  const [title, setTitle] = useState(fileTitle(capture.name));
+  const [title, setTitle] = useState(captureTitle(capture));
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
   return (

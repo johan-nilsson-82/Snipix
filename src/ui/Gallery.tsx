@@ -5,7 +5,7 @@ import { DeleteButton } from "./DeleteButton";
 import { Dialog } from "./Dialog";
 import { Icon } from "./Icon";
 import { RenameButton } from "./RenameDialog";
-import { captureTitle, dayFormat, Thumbnail } from "./Thumbnail";
+import { CaptureName, captureTitle, dayFormat, Thumbnail } from "./Thumbnail";
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
 
@@ -214,7 +214,9 @@ export function Gallery(props: {
                     onClick={() => onOpen(capture)}
                   >
                     <Thumbnail capture={capture} />
-                    <strong>{captureTitle(capture)}</strong>
+                    <strong>
+                      <CaptureName capture={capture} />
+                    </strong>
                     <span>
                       {(level === "days" ? timeFormat : dayFormat).format(capture.created)}
                     </span>

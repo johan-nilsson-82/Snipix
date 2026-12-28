@@ -1,4 +1,4 @@
-import { shortTitle } from "./names";
+import { fileTitle } from "./names";
 import type { Doc } from "./types";
 
 const LIMIT = 200;
@@ -72,7 +72,7 @@ export function workspaceReducer(state: Workspace, action: WorkspaceAction): Wor
       const { id, name, doc, path = null } = action;
       const tab: Tab = {
         id,
-        name: path ? shortTitle(path) : name,
+        name: path ? fileTitle(path) : name,
         path,
         doc,
         past: [],
@@ -121,14 +121,14 @@ export function workspaceReducer(state: Workspace, action: WorkspaceAction): Wor
       return {
         ...state,
         tabs: state.tabs.map((t) =>
-          t.path === action.from ? { ...t, path: action.to, name: shortTitle(action.to) } : t,
+          t.path === action.from ? { ...t, path: action.to, name: fileTitle(action.to) } : t,
         ),
       };
     case "saved":
       return mapTab(state, action.id, (t) => ({
         ...t,
         saved: action.doc,
-        ...(action.path && { path: action.path, name: shortTitle(action.path) }),
+        ...(action.path && { path: action.path, name: fileTitle(action.path) }),
       }));
   }
 }

@@ -1,9 +1,10 @@
 import { useEffect, useRef } from "react";
+import { stampOf } from "../core/names";
 import type { SavedCapture } from "../platform/api";
 import { DeleteButton } from "./DeleteButton";
 import { Icon } from "./Icon";
 import { RenameButton } from "./RenameDialog";
-import { captureTitle, dayFormat, Thumbnail } from "./Thumbnail";
+import { CaptureName, captureTitle, dayFormat, Thumbnail } from "./Thumbnail";
 
 /** Drag type carrying a capture's file name from the strip to the editor. */
 export const CAPTURE_DRAG = "application/x-snipix-capture";
@@ -79,10 +80,10 @@ export function Filmstrip(props: {
             >
               <Thumbnail capture={capture} />
               <span>
-                {captureTitle(capture)}
-                {unsavedPaths.has(capture.path) && " •"}
+                {unsavedPaths.has(capture.path) && "• "}
+                <CaptureName capture={capture} />
               </span>
-              <time>{dayFormat.format(capture.created)}</time>
+              {!stampOf(captureTitle(capture)) && <time>{dayFormat.format(capture.created)}</time>}
             </button>
             <RenameButton capture={capture} onRename={() => onRename(capture)} />
             <DeleteButton capture={capture} onDelete={(forGood) => onDelete(capture, forGood)} />

@@ -387,6 +387,16 @@ input[type="color"] {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.stamp {
+  display: inline-block;
+  white-space: nowrap;
+}
+.filmstrip .stamp {
+  display: block;
+  margin-top: 1px;
+  color: var(--muted);
+  font-size: 11px;
+}
 .filmstrip time {
   margin-top: -4px;
   color: var(--muted);
@@ -749,6 +759,15 @@ dialog.text-dialog.wide {
   height: auto;
   padding: 8px;
   font-size: 12px;
+}
+.gallery-grid .tile,
+.gallery-grid .tile > button:first-child {
+  min-width: 0;
+}
+.gallery-grid strong {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 .gallery-grid canvas {
   width: 100%;

@@ -142,7 +142,8 @@ side. Not seen in the real program or on a Mac.
 ## Date and time in file names (2026-12-28)
 
 Unit tested on Windows with real files, together with captures from before. The local time comes from the `chrono` library.
-How names look was checked in headless Edge. Not seen in the real program, on a Mac or on Linux.
+The installed program made such files on Windows. How full names look in the tab, strip and gallery was checked in
+headless Edge. Not seen on a Mac or on Linux.
 
 ## macOS disk image (2026-12-28)
 
