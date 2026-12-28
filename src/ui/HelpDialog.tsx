@@ -58,6 +58,7 @@ export function HelpDialog(props: {
     shortcut && capabilities.globalShortcut ? displayShortcut(shortcut, capabilities.os) : "Off";
   const anywhere: Entry[] = [
     [keys(settings.shortcut), "Take a picture of a window or an area"],
+    [keys(settings.sameShortcut), "Take the same area as last time, in the shape of a slide"],
     [keys(settings.gameShortcut), "Save the whole screen at once, also in games"],
   ];
   if (capabilities.video) {

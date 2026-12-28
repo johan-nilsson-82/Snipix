@@ -92,6 +92,7 @@ pub fn run() {
             commands::overlay_ready,
             commands::overlay_focus,
             commands::overlay_targets,
+            commands::overlay_last_area,
             commands::finish_capture,
             commands::cancel_capture,
             commands::take_capture,
@@ -133,6 +134,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
                 true,
                 None::<&str>,
             )?,
+            &MenuItem::with_id(app, "same", "Capture the same area", true, None::<&str>)?,
             &MenuItem::with_id(app, "display", "Capture full display", true, None::<&str>)?,
             #[cfg(windows)]
             &MenuItem::with_id(app, "video", "Record or stop video", true, None::<&str>)?,
@@ -150,6 +152,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(move |app, event| match event.id().as_ref() {
             "region" => session::start(app, Mode::Region, menu_delay),
+            "same" => session::start(app, Mode::Same, menu_delay),
             "display" => session::start(app, Mode::Display, menu_delay),
             "video" => session::start(app, Mode::Video, menu_delay),
             "open" => session::show_main(app),

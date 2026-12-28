@@ -47,6 +47,12 @@ export function SettingsDialog(props: {
         capabilities={capabilities}
         onChange={(shortcut) => set({ shortcut })}
       />
+      <ShortcutField
+        label="Same area shortcut"
+        value={draft.sameShortcut}
+        capabilities={capabilities}
+        onChange={(sameShortcut) => set({ sameShortcut })}
+      />
       {capabilities.video && (
         <ShortcutField
           label="Video shortcut"

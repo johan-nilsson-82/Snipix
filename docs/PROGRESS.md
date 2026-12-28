@@ -91,7 +91,15 @@ Tried with a Direct3D 11 test program that enters fullscreen and presses the rea
 In the release build with a hidden window: opens with `?`, `F1` and the button, closes with Esc and Close, shows the
 shortcuts from Settings, leads to Settings, and scrolls at the smallest window size.
 
+## Same area (0.7.0, 2026-12-28)
+
+In headless Edge with a stand-in for the native side, 1920×1080 at 150%: first box, moving, resizing by corners and
+arrows in 16:9, 4:3 and free, a click outside, drawing a new box also on another display, saving, cancelling, and the
+box returning to the saved place. Choosing the display and its fallback are unit tested. Ordinary captures still work there.
+
 ## Not tested
+
+- Same area in the real program: the shortcut, the tray menu, two real displays, and the stored file.
 
 - Desktop Duplication with region captures, which use it too. Other games, HDR, turned displays, and displays on another graphics card.
 

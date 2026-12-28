@@ -1,13 +1,17 @@
 import { type PointerEvent, useCallback, useEffect, useRef, useState } from "react";
 import { CORNERS, type Corner, clamp, cornerPoint } from "../core/geometry";
 import {
+  firstBox,
   firstPixel,
   lastPixel,
-  moveEdges,
   movePoint,
   moveRect,
+  moveShapedEdges,
   placeBeside,
+  type Ratio,
+  reshape,
   type Size,
+  shapedSpan,
   spanRect,
   stepTarget,
   targetAt,
@@ -27,6 +31,13 @@ const MIN_DRAG = 4;
 /** Milliseconds between looking up what is under a resting pointer. */
 const REFRESH = 300;
 const ZOOM_KEY = "loupe-zoom";
+const SHAPE_KEY = "same-area-shape";
+const SHAPES: Record<string, { ratio: Ratio; title: string }> = {
+  "16:9": { ratio: 16 / 9, title: "Shape of a PowerPoint slide" },
+  "4:3": { ratio: 4 / 3, title: "Shape of an older PowerPoint slide" },
+  Free: { ratio: null, title: "Any shape" },
+};
+const DEFAULT_SHAPE = "16:9";
 const ARROWS: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
   ArrowRight: [1, 0],
@@ -59,17 +70,32 @@ export function Overlay({ label }: { label: string }) {
   const [error, setError] = useState("");
   const [adjust, setAdjust] = useState(false);
   const [video, setVideo] = useState(false);
+  /** A box that stays where it was the last time, instead of a new selection. */
+  const [same, setSame] = useState(false);
+  const [shape, setShape] = useState(() => {
+    const stored = localStorage.getItem(SHAPE_KEY) ?? "";
+    return stored in SHAPES ? stored : DEFAULT_SHAPE;
+  });
+  const ratio = same ? (SHAPES[shape]?.ratio ?? null) : null;
+  /** What to go back to when a click outside the box was not a drag. */
+  const beforeDrag = useRef<Rect | null>(null);
   const [zoom, setZoom] = useState(() => Number(localStorage.getItem(ZOOM_KEY)) || 8);
 
   useEffect(() => {
     let live = true;
-    Promise.all([overlayApi.frame(), api.settings(), overlayApi.mode()])
-      .then(([pixels, settings, mode]) => {
+    Promise.all([overlayApi.frame(), api.settings(), overlayApi.mode(), overlayApi.lastArea()])
+      .then(([pixels, settings, mode, last]) => {
         if (!live || !frameRef.current) return;
-        setAdjust(settings.adjustSelection);
+        setAdjust(settings.adjustSelection || mode === "same");
+        setSame(mode === "same");
         setVideo(mode === "video");
         paint(frameRef.current, pixels);
-        setFrame({ width: pixels.width, height: pixels.height });
+        const size = { width: pixels.width, height: pixels.height };
+        setFrame(size);
+        if (last.here) {
+          const stored = SHAPES[localStorage.getItem(SHAPE_KEY) ?? DEFAULT_SHAPE];
+          setRect(last.area ?? firstBox(stored?.ratio ?? null, size));
+        }
         setCursor({ x: pixels.width >> 1, y: pixels.height >> 1 });
         void overlayApi.ready();
       })
@@ -77,7 +103,7 @@ export function Overlay({ label }: { label: string }) {
     return () => {
       live = false;
     };
-  }, []);
+  }, [setRect]);
 
   useEffect(
     () =>
@@ -95,7 +121,8 @@ export function Overlay({ label }: { label: string }) {
     if (active) return;
     setActive(true);
     void overlayApi.focus();
-    void overlayApi.claim(label);
+    // The box stays on its display until another one is drawn elsewhere.
+    if (!same) void overlayApi.claim(label);
   };
 
   const finish = useCallback((area: Rect | null, action: CaptureAction) => {
@@ -105,7 +132,7 @@ export function Overlay({ label }: { label: string }) {
   // One question at a time; afterwards only the newest position still matters.
   const asking = useRef(false);
   const wanted = useRef<Point | null>(null);
-  const idle = active && !rect && !drag;
+  const idle = active && !rect && !drag && !same;
   useEffect(() => {
     wanted.current = null;
     if (!idle) return;
@@ -157,9 +184,9 @@ export function Overlay({ label }: { label: string }) {
         const [dx, dy] = arrow.map((d) => d * (ctrl ? 10 : 1)) as [number, number];
         if (rect && !drag) {
           const next = e.shiftKey
-            ? moveEdges(rect, "end", dx, dy, frame)
+            ? moveShapedEdges(rect, "end", dx, dy, ratio, frame)
             : e.altKey
-              ? moveEdges(rect, "start", dx, dy, frame)
+              ? moveShapedEdges(rect, "start", dx, dy, ratio, frame)
               : moveRect(rect, dx, dy, frame);
           setRect(next);
           setCursor(e.shiftKey ? lastPixel(next) : firstPixel(next));
@@ -175,14 +202,14 @@ export function Overlay({ label }: { label: string }) {
         else finish(rect ?? target, "save");
       } else if (e.key === "PageUp" || e.key === "PageDown") {
         setUp((u) => stepTarget(targets, u, e.key === "PageUp" ? 1 : -1));
-      } else if (e.key === " " && !drag) {
+      } else if (e.key === " " && !drag && !same) {
         setDrag({ kind: "span", anchor: cursor, pointer: false });
         setRect(spanRect(cursor, cursor));
       } else if (e.key === "+" || e.key === "-") {
         changeZoom(e.key === "+" ? 1 : -1);
       } else if (ctrl && e.key.toLowerCase() === "a") {
         setDrag(null);
-        const all = { x: 0, y: 0, ...frame };
+        const all = reshape({ x: 0, y: 0, ...frame }, ratio, frame);
         setRect(all);
         if (!adjust) finish(all, "save");
       } else if (ctrl && e.key.toLowerCase() === "c") {
@@ -196,7 +223,20 @@ export function Overlay({ label }: { label: string }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [frame, cursor, rect, drag, adjust, target, targets, setRect, finish, changeZoom]);
+  }, [
+    frame,
+    cursor,
+    rect,
+    drag,
+    adjust,
+    same,
+    ratio,
+    target,
+    targets,
+    setRect,
+    finish,
+    changeZoom,
+  ]);
 
   const viewport = { width: window.innerWidth, height: window.innerHeight };
   const pixelAt = (e: PointerEvent) =>
@@ -211,6 +251,7 @@ export function Overlay({ label }: { label: string }) {
     const at = pixelAt(e);
     const corner = (e.target as HTMLElement).dataset.corner as Corner | undefined;
     setCursor(at);
+    beforeDrag.current = rect;
     if (corner && rect) {
       const last = lastPixel(rect);
       const anchor = {
@@ -234,7 +275,7 @@ export function Overlay({ label }: { label: string }) {
     if (active && e.movementX === 0 && e.movementY === 0) return;
     if (rect && !drag) return;
     setCursor(at);
-    if (drag?.kind === "span") setRect(spanRect(drag.anchor, at));
+    if (drag?.kind === "span") setRect(shapedSpan(drag.anchor, at, ratio, frame));
     if (drag?.kind === "move") {
       setRect(moveRect(drag.rect, at.x - drag.from.x, at.y - drag.from.y, frame));
     }
@@ -247,6 +288,11 @@ export function Overlay({ label }: { label: string }) {
     const isClick = !area || (area.width < MIN_DRAG && area.height < MIN_DRAG);
     setRect(isClick ? null : area);
     setDrag(null);
+    if (same) {
+      if (isClick) setRect(beforeDrag.current);
+      else void overlayApi.claim(label);
+      return;
+    }
     if (isClick) void pickTarget(cursor);
     else if (!adjust) finish(area, "save");
   };
@@ -260,7 +306,7 @@ export function Overlay({ label }: { label: string }) {
   };
   const loupeSize = { width: LOUPE, height: LOUPE + 48 };
   const pointer = { x: (cursor.x + 0.5) * css, y: (cursor.y + 0.5) * css };
-  const showLoupe = frame && active;
+  const showLoupe = frame && active && (!same || drag?.kind === "span");
 
   return (
     <div
@@ -332,9 +378,28 @@ export function Overlay({ label }: { label: string }) {
         />
       )}
       {adjust && box && rect && !drag && (
-        <OverlayActions box={box} viewport={viewport} rect={rect} video={video} onAction={finish} />
+        <OverlayActions
+          box={box}
+          viewport={viewport}
+          rect={rect}
+          video={video}
+          onAction={finish}
+          shape={same ? shape : undefined}
+          onShape={(next) => {
+            localStorage.setItem(SHAPE_KEY, next);
+            setShape(next);
+            if (frame) setRect(reshape(rect, SHAPES[next]?.ratio ?? null, frame));
+          }}
+        />
       )}
-      {active && !rect && (
+      {same && !drag && (
+        <p className="overlay-help overlay-help-top">
+          {rect
+            ? "Drag the box to move it, or a corner to resize it. Enter saves, Esc cancels."
+            : "Drag here to move the box to this display."}
+        </p>
+      )}
+      {active && !rect && !same && (
         <p className="overlay-help">
           {video && "Choose what to record. "}
           {target
@@ -353,10 +418,13 @@ function OverlayActions(props: {
   viewport: Size;
   rect: Rect;
   video: boolean;
+  /** Set if the shape can be chosen. */
+  shape?: string;
+  onShape: (shape: string) => void;
   onAction: (rect: Rect, action: CaptureAction) => void;
 }) {
-  const { box, viewport, rect, video, onAction } = props;
-  const width = 270;
+  const { box, viewport, rect, video, shape, onAction } = props;
+  const width = shape ? 430 : 270;
   const below = box.y + box.height + 10;
   const top = below + 44 <= viewport.height ? below : Math.max(8, box.y + box.height - 54);
   const left = clamp(box.x + box.width - width, 8, viewport.width - width - 8);
@@ -370,6 +438,21 @@ function OverlayActions(props: {
       <span className="numbers">
         {rect.width} × {rect.height}
       </span>
+      {shape && (
+        <span className="shapes">
+          {Object.entries(SHAPES).map(([name, { title }]) => (
+            <button
+              key={name}
+              type="button"
+              title={title}
+              aria-pressed={name === shape}
+              onClick={() => props.onShape(name)}
+            >
+              {name}
+            </button>
+          ))}
+        </span>
+      )}
       <button type="button" className="primary" onClick={() => onAction(rect, "save")}>
         {video ? "Record" : "Save"}
       </button>

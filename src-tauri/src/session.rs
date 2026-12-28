@@ -21,7 +21,7 @@ use crate::{
     capture::{self, Area, Display, Frame, Window},
     commands,
     error::{AppError, AppResult},
-    output, recorder, AppState, MAIN,
+    output, recorder, settings, AppState, MAIN,
 };
 
 const OVERLAY_PREFIX: &str = "overlay-";
@@ -32,6 +32,8 @@ const HIDE_DELAY: Duration = Duration::from_millis(250);
 #[serde(rename_all = "camelCase")]
 pub enum Mode {
     Region,
+    /// Adjust a box that starts where it was the last time.
+    Same,
     Display,
     /// Select a region, then record it instead of saving a picture.
     Video,
@@ -52,12 +54,59 @@ pub struct Rect {
     pub height: u32,
 }
 
+/// Where the box of `Mode::Same` was used last.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct LastArea {
+    /// Left, top, width and height of the display.
+    display: (i32, i32, u32, u32),
+    rect: Rect,
+}
+
+/// Tells an overlay whether the box belongs on its display.
+#[derive(Debug, Default, PartialEq, Serialize)]
+pub struct Placement {
+    here: bool,
+    area: Option<Rect>,
+}
+
+fn bounds(display: &Display) -> (i32, i32, u32, u32) {
+    (display.x, display.y, display.width, display.height)
+}
+
+/// The box goes back to its display. If that is gone or has another size, the
+/// box goes to the display at `current`, made smaller if it does not fit.
+fn box_place(
+    displays: &[&Display],
+    last: Option<LastArea>,
+    current: usize,
+) -> (usize, Option<Rect>) {
+    let Some(last) = last else {
+        return (current, None);
+    };
+    if let Some(index) = displays.iter().position(|d| bounds(d) == last.display) {
+        return (index, Some(last.rect));
+    }
+    let area = displays.get(current).map(|display| {
+        let width = last.rect.width.min(display.width);
+        let height = last.rect.height.min(display.height);
+        Rect {
+            x: last.rect.x.min(display.width - width),
+            y: last.rect.y.min(display.height - height),
+            width,
+            height,
+        }
+    });
+    (current, area)
+}
+
 struct Active {
     id: u64,
     mode: Mode,
     frames: Vec<(String, Frame)>,
     /// Front to back, from the moment of the capture.
     windows: Vec<Window>,
+    /// For `Mode::Same`: the overlay with the box, and where the box was.
+    place: Option<(String, Option<Rect>)>,
     restore_main: bool,
 }
 
@@ -80,6 +129,17 @@ impl Sessions {
 
     pub fn mode(&self) -> Option<Mode> {
         self.active.lock().unwrap().as_ref().map(|a| a.mode)
+    }
+
+    pub fn placement(&self, label: &str) -> Placement {
+        let active = self.active.lock().unwrap();
+        match active.as_ref().and_then(|a| a.place.as_ref()) {
+            Some((host, area)) if host == label => Placement {
+                here: true,
+                area: *area,
+            },
+            _ => Placement::default(),
+        }
     }
 
     pub fn frame_bytes(&self, label: &str) -> AppResult<Vec<u8>> {
@@ -115,6 +175,7 @@ pub fn start(app: &AppHandle, mode: Mode, delay: Duration) {
             mode,
             frames: Vec::new(),
             windows: Vec::new(),
+            place: None,
             restore_main,
         });
         id
@@ -198,12 +259,18 @@ fn run(app: &AppHandle, id: u64, mode: Mode, delay: Duration) -> AppResult<()> {
     let labels: Vec<_> = (0..frames.len())
         .map(|i| format!("{OVERLAY_PREFIX}{id}-{i}"))
         .collect();
+    let box_on = (mode == Mode::Same).then(|| {
+        let displays: Vec<_> = displays.iter().collect();
+        let (index, area) = box_place(&displays, settings::load_area(app), current);
+        (labels[index].clone(), area)
+    });
     {
         let mut active = state.sessions.active.lock().unwrap();
         match active.as_mut().filter(|a| a.id == id) {
             Some(active) => {
                 active.frames = labels.iter().cloned().zip(frames).collect();
                 active.windows = windows;
+                active.place = box_on;
             }
             None => return Ok(()),
         }
@@ -270,9 +337,11 @@ pub fn overlay_ready(app: &AppHandle, window: &WebviewWindow) {
             // Wayland clients cannot position themselves.
             let _ = window.set_fullscreen(true);
         }
-        match app.cursor_position() {
-            Ok(p) => frame.display.contains(p.x, p.y),
-            Err(_) => frame.display.primary,
+        match (&active.place, app.cursor_position()) {
+            // Enter must reach the box, wherever the mouse is.
+            (Some((host, _)), _) => host == window.label(),
+            (None, Ok(p)) => frame.display.contains(p.x, p.y),
+            (None, Err(_)) => frame.display.primary,
         }
     };
     let _ = window.show();
@@ -357,6 +426,16 @@ pub fn finish(app: &AppHandle, label: &str, rect: Rect, action: Action) -> AppRe
         recorder::start(app, display, rect)?;
         close(app);
         return Ok(());
+    }
+    if mode == Mode::Same {
+        // Not worth an error: the next box then starts somewhere else.
+        let _ = settings::store_area(
+            app,
+            &LastArea {
+                display: bounds(&display),
+                rect,
+            },
+        );
     }
     let restore_main = close(app);
 
@@ -485,6 +564,40 @@ mod tests {
             )
             .is_err());
         }
+    }
+
+    #[test]
+    fn the_box_returns_to_its_display() {
+        let display = |x, width, height| Display {
+            name: String::new(),
+            x,
+            y: 0,
+            width,
+            height,
+            scale: 1.0,
+            primary: false,
+        };
+        let rect = |x, y, width, height| Rect {
+            x,
+            y,
+            width,
+            height,
+        };
+        let (left, right) = (display(0, 3840, 2160), display(3840, 1000, 500));
+        let last = LastArea {
+            display: (0, 0, 3840, 2160),
+            rect: rect(1500, 100, 1600, 900),
+        };
+        assert_eq!(box_place(&[&right, &left], None, 0), (0, None));
+        assert_eq!(
+            box_place(&[&right, &left], Some(last), 0),
+            (1, Some(last.rect))
+        );
+        // Its display is gone.
+        assert_eq!(
+            box_place(&[&right], Some(last), 0),
+            (0, Some(rect(0, 0, 1000, 500)))
+        );
     }
 
     #[test]

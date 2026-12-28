@@ -412,6 +412,13 @@ export function App() {
         >
           Capture
         </button>
+        <button
+          type="button"
+          title="Open a box in the shape of a slide, where it was the last time"
+          onClick={() => capture("same")}
+        >
+          Same area
+        </button>
         <button type="button" onClick={() => capture("display")}>
           Full display
         </button>

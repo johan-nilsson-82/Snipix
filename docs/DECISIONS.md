@@ -50,3 +50,5 @@
 16. **Three ways to take a picture on Windows.** Desktop Duplication first, then Graphics Capture, then GDI.
    With a game in exclusive fullscreen the last two return the desktop behind it, without an error. The
    game shortcut opens no window, because that would make such a game minimize.
+17. **The same area is a capture of its own.** It remembers only where its own box was used, so an ordinary capture
+   in between does not move it. It is stored with its display, apart from the settings.

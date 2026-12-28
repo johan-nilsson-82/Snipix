@@ -17,6 +17,8 @@ export interface Capabilities {
 
 export interface Settings {
   shortcut: string;
+  /** Opens the box where it was the last time. */
+  sameShortcut: string;
   videoShortcut: string;
   /** Saves the whole display without showing anything, for games. */
   gameShortcut: string;
@@ -43,7 +45,7 @@ export interface TextLanguage {
   name: string;
 }
 
-export type CaptureMode = "region" | "display" | "video";
+export type CaptureMode = "region" | "same" | "display" | "video";
 export type CaptureAction = "save" | "copy";
 
 export function errorMessage(error: unknown): string {
@@ -99,6 +101,8 @@ export const api = {
 export const overlayApi = {
   /** What happens with the selection; null once the capture has ended. */
   mode: () => invoke<CaptureMode | null>("overlay_mode"),
+  /** For the "same" mode: whether the box belongs here, and where it was. */
+  lastArea: () => invoke<{ here: boolean; area: Rect | null }>("overlay_last_area"),
   frame: async () => unpack(await invoke<ArrayBuffer>("overlay_frame")),
   ready: () => invoke("overlay_ready"),
   focus: () => invoke("overlay_focus"),

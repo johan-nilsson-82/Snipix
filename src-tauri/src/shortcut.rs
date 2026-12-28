@@ -28,6 +28,9 @@ pub fn register(app: &AppHandle, settings: &Settings) -> AppResult<()> {
         (&settings.shortcut, |app| {
             session::start(app, Mode::Region, Duration::ZERO)
         }),
+        (&settings.same_shortcut, |app| {
+            session::start(app, Mode::Same, Duration::ZERO)
+        }),
         (&settings.game_shortcut, session::quick),
     ];
     if capabilities.video {
@@ -88,11 +91,15 @@ mod tests {
     #[test]
     fn defaults_are_valid_and_different() {
         let settings = Settings::default();
-        assert!(settings.shortcut.parse::<Shortcut>().is_ok());
-        assert!(settings.video_shortcut.parse::<Shortcut>().is_ok());
-        assert!(settings.game_shortcut.parse::<Shortcut>().is_ok());
-        assert!(!same(&settings.shortcut, &settings.video_shortcut));
-        assert!(!same(&settings.shortcut, &settings.game_shortcut));
-        assert!(!same(&settings.video_shortcut, &settings.game_shortcut));
+        let all = [
+            &settings.shortcut,
+            &settings.same_shortcut,
+            &settings.video_shortcut,
+            &settings.game_shortcut,
+        ];
+        for (i, keys) in all.iter().enumerate() {
+            assert!(keys.parse::<Shortcut>().is_ok());
+            assert!(!all[..i].iter().any(|other| same(other, keys)));
+        }
     }
 }

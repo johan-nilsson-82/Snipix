@@ -60,6 +60,77 @@ export function moveEdges(
   return spanRect({ x: Math.min(p.x, last.x), y: Math.min(p.y, last.y) }, last);
 }
 
+/** Shape of a selection as width / height; null leaves it free. */
+export type Ratio = number | null;
+
+/**
+ * A rectangle of a fixed shape with one corner on `anchor`, growing to the left
+ * or up if asked. It becomes smaller than `width` where the display ends.
+ */
+export function shapedRect(
+  anchor: Point,
+  left: boolean,
+  up: boolean,
+  width: number,
+  ratio: number,
+  frame: Size,
+): Rect {
+  const roomX = left ? anchor.x + 1 : frame.width - anchor.x;
+  const roomY = up ? anchor.y + 1 : frame.height - anchor.y;
+  const w = Math.max(1, Math.min(Math.round(width), roomX, Math.floor(roomY * ratio)));
+  const h = clamp(Math.round(w / ratio), 1, roomY);
+  return {
+    x: left ? anchor.x - w + 1 : anchor.x,
+    y: up ? anchor.y - h + 1 : anchor.y,
+    width: w,
+    height: h,
+  };
+}
+
+/** Like `spanRect`, in the given shape. It reaches at least as far as `b` one way. */
+export function shapedSpan(a: Point, b: Point, ratio: Ratio, frame: Size): Rect {
+  const free = spanRect(a, b);
+  if (ratio === null) return free;
+  const width = Math.max(free.width, free.height * ratio);
+  return shapedRect(a, b.x < a.x, b.y < a.y, width, ratio, frame);
+}
+
+/** Like `moveEdges`, in the given shape: the edge that is not asked for follows. */
+export function moveShapedEdges(
+  r: Rect,
+  edge: "start" | "end",
+  dx: number,
+  dy: number,
+  ratio: Ratio,
+  frame: Size,
+): Rect {
+  if (ratio === null) return moveEdges(r, edge, dx, dy, frame);
+  const start = edge === "start";
+  const grow = start ? -1 : 1;
+  const width = dx ? r.width + dx * grow : (r.height + dy * grow) * ratio;
+  return shapedRect(start ? lastPixel(r) : firstPixel(r), start, start, width, ratio, frame);
+}
+
+/** Give a selection another shape around the same middle. */
+export function reshape(r: Rect, ratio: Ratio, frame: Size): Rect {
+  if (ratio === null) return r;
+  const shaped = shapedRect({ x: 0, y: 0 }, false, false, r.width, ratio, frame);
+  return moveRect(
+    { ...shaped, x: r.x, y: r.y },
+    (r.width - shaped.width) >> 1,
+    (r.height - shaped.height) >> 1,
+    frame,
+  );
+}
+
+/** The first box: a full HD slide if the display has room for it, in the middle. */
+export function firstBox(ratio: Ratio, frame: Size): Rect {
+  const shape = ratio ?? 16 / 9;
+  const width = Math.min(1920, frame.width * 0.8, frame.height * 0.8 * shape);
+  const box = shapedRect({ x: 0, y: 0 }, false, false, width, shape, frame);
+  return { ...box, x: (frame.width - box.width) >> 1, y: (frame.height - box.height) >> 1 };
+}
+
 /** Put a panel next to the pointer, flipping sides at the screen edges. */
 export function placeBeside(pointer: Point, panel: Size, viewport: Size, gap = 24): Point {
   const place = (at: number, size: number, limit: number) => {

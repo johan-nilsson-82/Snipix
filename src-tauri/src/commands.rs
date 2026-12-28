@@ -13,7 +13,7 @@ use crate::{
     ocr,
     output::{self, SavedCapture},
     recycle,
-    session::{self, Action, Mode, Rect},
+    session::{self, Action, Mode, Placement, Rect},
     settings::{self, Settings},
     shortcut, AppState,
 };
@@ -32,7 +32,15 @@ pub fn get_settings(state: State<AppState>) -> Settings {
 pub async fn set_settings(app: AppHandle, settings: Settings) -> AppResult<Settings> {
     let state = app.state::<AppState>();
     let previous = state.settings.lock().unwrap().clone();
-    let keys = |s: &Settings| [&s.shortcut, &s.video_shortcut, &s.game_shortcut].map(String::clone);
+    let keys = |s: &Settings| {
+        [
+            &s.shortcut,
+            &s.same_shortcut,
+            &s.video_shortcut,
+            &s.game_shortcut,
+        ]
+        .map(String::clone)
+    };
     if keys(&settings) != keys(&previous) {
         if let Err(error) = shortcut::register(&app, &settings) {
             // Keep the old shortcuts working when a new one is refused.
@@ -68,6 +76,11 @@ pub async fn start_capture(app: AppHandle, mode: Mode) {
 #[tauri::command]
 pub fn overlay_mode(state: State<AppState>) -> Option<Mode> {
     state.sessions.mode()
+}
+
+#[tauri::command]
+pub fn overlay_last_area(window: WebviewWindow, state: State<AppState>) -> Placement {
+    state.sessions.placement(window.label())
 }
 
 #[tauri::command]

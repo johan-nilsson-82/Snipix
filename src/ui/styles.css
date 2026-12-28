@@ -723,6 +723,10 @@ dialog h2 {
   padding: 8px 14px;
   pointer-events: none;
 }
+.overlay-help-top {
+  top: 16px;
+  bottom: auto;
+}
 .overlay-error {
   bottom: 90px;
   color: #ff9a90;
@@ -730,6 +734,17 @@ dialog h2 {
 .overlay-actions button:not(.primary) {
   border-color: #4a5759;
   background: #2f3839;
+}
+.shapes {
+  display: flex;
+  gap: 2px;
+}
+.shapes button {
+  padding: 0 8px;
+}
+.overlay-actions .shapes button[aria-pressed="true"] {
+  border-color: var(--signal);
+  color: #fff;
 }
 .overlay-actions button:not(.primary):hover {
   background: #435052;
