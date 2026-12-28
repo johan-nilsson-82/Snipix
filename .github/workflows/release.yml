@@ -1,0 +1,87 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows
+            os: windows-latest
+            bundle: src-tauri/target/release/bundle
+          - name: macos
+            os: macos-latest
+            # One app for both Apple silicon and Intel.
+            args: --target universal-apple-darwin
+            bundle: src-tauri/target/universal-apple-darwin/release/bundle
+          - name: linux
+            os: ubuntu-24.04
+            bundle: src-tauri/target/release/bundle
+    name: build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - name: Check that the tag matches the version
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          test "$GITHUB_REF_NAME" = "v$(bun -p 'require("./package.json").version')"
+          grep -qx "version = \"${GITHUB_REF_NAME#v}\"" src-tauri/Cargo.toml
+      - name: Install Linux libraries
+        if: runner.os == 'Linux'
+        run: bash .github/linux-libraries.sh
+      - name: Add the Mac targets
+        if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: bun install --frozen-lockfile
+      - run: bun run test
+      - run: bun run build
+      - run: cargo test --locked
+        working-directory: src-tauri
+      - run: bun run package ${{ matrix.args }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: snipix-${{ matrix.name }}
+          path: |
+            ${{ matrix.bundle }}/nsis/*.exe
+            ${{ matrix.bundle }}/dmg/*.dmg
+            ${{ matrix.bundle }}/deb/*.deb
+            ${{ matrix.bundle }}/appimage/*.AppImage
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Only this job may write, and it runs no code from the project.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: files
+          merge-multiple: true
+      - name: Make a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mapfile -t files < <(find files -type f)
+          mkdir out
+          mv "${files[@]}" out/
+          cd out
+          sha256sum -- * > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "Snipix ${GITHUB_REF_NAME#v}" \
+            --notes "Tested on Windows 11. The macOS and Linux versions are built but have not been tried yet. The files are not signed, so Windows and macOS warn about them." \
+            -- *

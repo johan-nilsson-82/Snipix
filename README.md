@@ -3,7 +3,7 @@
 Local-first screenshot and annotation tool built with Tauri 2, React and TypeScript.
 Press a shortcut, then click a window or a part of it, or drag over any region: it is copied to the clipboard, saved at once as `image1.png`, `image2.png`… and opens in the editor. No account, no network, no telemetry.
 
-**Status:** MVP, tested on Windows 11 only. The macOS and Linux code has never been compiled or run.
+**Status:** MVP, tested on Windows 11 only. The macOS and Linux versions are built by GitHub but nobody has run them yet.
 See [docs/PROGRESS.md](docs/PROGRESS.md) for what has been tested.
 
 ## Use
@@ -87,4 +87,17 @@ bun run package     # installer in src-tauri/target/release/bundle
 [docs/DECISIONS.md](docs/DECISIONS.md) explains the design. The plan is in
 [personal-runbooks](https://github.com/johan-nilsson-82/personal-runbooks/tree/main/screenshot-tool).
 
-No license has been chosen, and the name still needs a conflict review before any public release.
+## Release
+
+1. Set the same version in `package.json` and `src-tauri/Cargo.toml`, and commit.
+2. `git tag v0.1.0 && git push origin main v0.1.0`, with that version.
+3. GitHub builds for Windows, macOS and Linux and makes a draft release with the files and their
+   checksums. Check it under **Releases** and publish it.
+
+**Actions > Release > Run workflow** builds the same files without making a release. Ordinary pushes only run the
+checks, on Windows and Linux, because macOS runners use up the allowance of a private repository fastest.
+
+The files are not signed by a known publisher, so Windows and macOS warn about them. On macOS, open Snipix once and
+then allow it under System Settings > Privacy & Security.
+
+Licensed under [Apache 2.0](LICENSE). The name still needs a conflict review before any public release.

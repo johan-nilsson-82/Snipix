@@ -69,6 +69,7 @@ impl Area {
         x >= self.left && x < self.right && y >= self.top && y < self.bottom
     }
 
+    #[cfg(windows)]
     pub fn size(&self) -> i64 {
         i64::from(self.right - self.left) * i64::from(self.bottom - self.top)
     }

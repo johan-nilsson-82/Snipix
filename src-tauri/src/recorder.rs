@@ -15,7 +15,7 @@ use std::{
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 use crate::{
-    capture::{self, Area, Display},
+    capture::{Area, Display},
     commands,
     error::{AppError, AppResult},
     output::{self, Kind},
@@ -230,7 +230,7 @@ fn show(window: &WebviewWindow, area: Area) -> tauri::Result<()> {
     }
     window.show()?;
     #[cfg(windows)]
-    capture::mark_as_overlay(window.hwnd()?.0 as isize);
+    crate::capture::mark_as_overlay(window.hwnd()?.0 as isize);
     Ok(())
 }
 

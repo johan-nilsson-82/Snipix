@@ -5,11 +5,13 @@ Milestones refer to the [implementation plan](https://github.com/johan-nilsson-8
 | Milestone | State |
 | --- | --- |
 | M0 Feasibility | Windows 11 done. **macOS and Ubuntu GNOME Wayland not started, so the release gate is not met** |
-| M1 Foundation | Done on Windows. CI is written but has never run |
+| M1 Foundation | Done on Windows. Checks run on GitHub for Windows and Linux |
 | M2 Capture | Done on Windows |
 | M3 Editor | Done on Windows |
-| M4 Releases | The Windows installer installs, upgrades and uninstalls. Not tried on a clean machine. No signing or releases |
+| M4 Releases | The Windows installer installs, upgrades and uninstalls. Not tried on a clean machine. A version tag builds Windows, macOS and Linux files on GitHub into a draft release. No signing |
 | M5 Extras | Window capture, gallery with deleting, hiding private parts and copying text and silent video done on Windows. No scrolling capture |
+
+The first release is 0.1.0 (2026-12-28). Higher numbers below, up to 0.7.2, are builds made during development before it.
 
 ## Tested on Windows 11 (build 26300), 2026-12-27
 
@@ -113,7 +115,7 @@ way from the shortcut to the clipboard has not been run in the program.
 - Deleting from a drive without a Recycle Bin, where Windows should ask first.
 - Copying text from photos, handwriting, or tables in real programs. Pasting the copied columns into Excel.
 - Clicking through the installer's windows, SmartScreen warnings, and a machine without WebView2.
-- macOS and Linux: never compiled or run.
+- macOS and Linux: never run. The macOS code was type-checked from Windows for 0.1.0.
 - Displays left of or above the primary one (only unit tested), and changing displays mid-capture.
 - Tray menu clicks, the quit warning, capture delay, and the crop tool in the running app.
 - Choosing the folder and Save as through their Windows dialogs, and recording Print Screen as shortcut.
