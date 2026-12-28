@@ -44,14 +44,18 @@ impl ClipboardState {
         })
     }
 
-    #[cfg(windows)]
     pub fn write(&self, image: &RgbaImage) -> AppResult<()> {
-        crate::clipboard_windows::write(image, &encode_png(image)?)
+        self.write_encoded(image, &encode_png(image)?)
+    }
+
+    #[cfg(windows)]
+    fn write_encoded(&self, image: &RgbaImage, png: &[u8]) -> AppResult<()> {
+        crate::clipboard_windows::write(image, png)
             .map_err(|e| AppError::Clipboard(format!("The clipboard could not be used: {e}")))
     }
 
     #[cfg(not(windows))]
-    pub fn write(&self, image: &RgbaImage) -> AppResult<()> {
+    fn write_encoded(&self, image: &RgbaImage, _png: &[u8]) -> AppResult<()> {
         self.with(|clipboard| {
             clipboard.set_image(ImageData {
                 width: image.width() as usize,
@@ -171,6 +175,22 @@ fn write_numbered(folder: &Path, kind: Kind, contents: &[u8]) -> AppResult<PathB
             Err(file_error(&path, e))
         }
     }
+}
+
+/// Save a new capture and put it on the clipboard. One may fail without the other.
+pub fn keep(
+    image: &RgbaImage,
+    folder: AppResult<PathBuf>,
+    clipboard: &ClipboardState,
+) -> (AppResult<PathBuf>, AppResult<()>) {
+    let png = match encode_png(image) {
+        Ok(png) => png,
+        Err(error) => return (Err(error), clipboard.write(image)),
+    };
+    (
+        folder.and_then(|dir| write_numbered(&dir, Kind::Image, &png)),
+        clipboard.write_encoded(image, &png),
+    )
 }
 
 /// Update a text, or save a new one under the next free number.
@@ -347,6 +367,25 @@ mod tests {
         RgbaImage::from_fn(3, 2, |x, y| {
             image::Rgba([x as u8, y as u8, 7, 255 - x as u8])
         })
+    }
+
+    #[test]
+    #[ignore = "replaces what is on the clipboard"]
+    fn a_capture_is_saved_and_copied() {
+        let folder = std::env::temp_dir().join(format!("snipix-keep-{}", std::process::id()));
+        let clipboard = ClipboardState::default();
+        let (path, copied) = keep(&sample(), Ok(folder.clone()), &clipboard);
+        copied.unwrap();
+        let path = path.unwrap();
+        assert_eq!(image::open(&path).unwrap().to_rgba8(), sample());
+        assert_eq!(
+            clipboard.read().unwrap().dimensions(),
+            sample().dimensions()
+        );
+        // Without a folder the copy still works.
+        let (path, copied) = keep(&sample(), Err(AppError::File(String::new())), &clipboard);
+        assert!(path.is_err() && copied.is_ok());
+        fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

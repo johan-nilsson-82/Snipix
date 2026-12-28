@@ -39,13 +39,6 @@ pub enum Mode {
     Video,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Action {
-    Save,
-    Copy,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Rect {
     pub x: u32,
@@ -202,13 +195,14 @@ pub fn quick(app: &AppHandle) {
         output::beep(result.is_ok());
         // The editor may be hidden; it shows this the next time it is opened.
         let _ = match result {
-            Ok(path) => app.emit_to(MAIN, "capture-saved", path),
+            Ok(saved) => app.emit_to(MAIN, "capture-saved", saved),
             Err(error) => app.emit_to(MAIN, "app-error", error),
         };
     });
 }
 
-fn quick_capture(app: &AppHandle) -> AppResult<PathBuf> {
+/// Where it was saved, and what went wrong with the clipboard.
+fn quick_capture(app: &AppHandle) -> AppResult<(PathBuf, Option<AppError>)> {
     let state = app.state::<AppState>();
     state.provider.ensure_permission()?;
     let include_cursor = state.settings.lock().unwrap().include_cursor;
@@ -216,7 +210,9 @@ fn quick_capture(app: &AppHandle) -> AppResult<PathBuf> {
         .or_else(|| app.cursor_position().ok().map(|p| (p.x as i32, p.y as i32)))
         .unwrap_or_default();
     let frame = state.provider.capture_display(x, y, include_cursor)?;
-    output::save_numbered(&frame.image, &commands::save_folder(app)?)
+    let folder = commands::save_folder(app);
+    let (saved, copied) = output::keep(&frame.image, folder, &state.clipboard);
+    Ok((saved?, copied.err()))
 }
 
 fn run(app: &AppHandle, id: u64, mode: Mode, delay: Duration) -> AppResult<()> {
@@ -409,7 +405,7 @@ fn nested(areas: &[Area], display: &Display) -> Vec<Rect> {
     rects
 }
 
-pub fn finish(app: &AppHandle, label: &str, rect: Rect, action: Action) -> AppResult<()> {
+pub fn finish(app: &AppHandle, label: &str, rect: Rect) -> AppResult<()> {
     let (mode, display, image) = {
         let sessions = &app.state::<AppState>().sessions;
         let active = sessions.active.lock().unwrap();
@@ -437,20 +433,8 @@ pub fn finish(app: &AppHandle, label: &str, rect: Rect, action: Action) -> AppRe
             },
         );
     }
-    let restore_main = close(app);
-
-    match action {
-        Action::Save => save_and_open(app, image),
-        Action::Copy => match app.state::<AppState>().clipboard.write(&image) {
-            Ok(()) if restore_main => show_main(app),
-            Ok(()) => {}
-            // Never throw a capture away because copying failed.
-            Err(error) => {
-                save_and_open(app, image);
-                fail(app, &error);
-            }
-        },
-    }
+    close(app);
+    save_and_open(app, image);
     Ok(())
 }
 
@@ -477,17 +461,18 @@ fn close(app: &AppHandle) -> bool {
     ended.is_some_and(|a| a.restore_main)
 }
 
-/// Save without asking, then show the result in the editor. If saving fails the
-/// capture still opens, marked as unsaved.
+/// Save without asking and copy, then show the result in the editor. If saving
+/// fails the capture still opens, marked as unsaved.
 fn save_and_open(app: &AppHandle, image: RgbaImage) {
-    let saved = commands::save_folder(app).and_then(|dir| output::save_numbered(&image, &dir));
+    let state = app.state::<AppState>();
+    let (saved, copied) = output::keep(&image, commands::save_folder(app), &state.clipboard);
     let (path, error) = match saved {
         Ok(path) => (Some(path), None),
         Err(error) => (None, Some(error)),
     };
-    *app.state::<AppState>().sessions.latest.lock().unwrap() = Some((image, path));
+    *state.sessions.latest.lock().unwrap() = Some((image, path));
     show_main(app);
-    let _ = app.emit_to(MAIN, "capture-ready", ());
+    let _ = app.emit_to(MAIN, "capture-ready", copied.err());
     if let Some(error) = error {
         fail(app, &error);
     }

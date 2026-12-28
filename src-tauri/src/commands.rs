@@ -13,7 +13,7 @@ use crate::{
     ocr,
     output::{self, SavedCapture},
     recycle,
-    session::{self, Action, Mode, Placement, Rect},
+    session::{self, Mode, Placement, Rect},
     settings::{self, Settings},
     shortcut, AppState,
 };
@@ -117,13 +117,8 @@ pub async fn overlay_targets(
 }
 
 #[tauri::command]
-pub async fn finish_capture(
-    app: AppHandle,
-    window: WebviewWindow,
-    rect: Rect,
-    action: Action,
-) -> AppResult<()> {
-    session::finish(&app, window.label(), rect, action)
+pub async fn finish_capture(app: AppHandle, window: WebviewWindow, rect: Rect) -> AppResult<()> {
+    session::finish(&app, window.label(), rect)
 }
 
 #[tauri::command]

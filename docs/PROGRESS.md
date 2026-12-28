@@ -97,6 +97,11 @@ In headless Edge with a stand-in for the native side, 1920×1080 at 150%: first 
 arrows in 16:9, 4:3 and free, a click outside, drawing a new box also on another display, saving, cancelling, and the
 box returning to the saved place. Choosing the display and its fallback are unit tested. Ordinary captures still work there.
 
+## Every capture is copied and saved (0.7.2, 2026-12-28)
+
+An ignored test, run by hand, saved a picture as a file and read it back from the real Windows clipboard. The whole
+way from the shortcut to the clipboard has not been run in the program.
+
 ## Not tested
 
 - Same area in the real program: the shortcut, the tray menu, two real displays, and the stored file.

@@ -46,7 +46,6 @@ export interface TextLanguage {
 }
 
 export type CaptureMode = "region" | "same" | "display" | "video";
-export type CaptureAction = "save" | "copy";
 
 export function errorMessage(error: unknown): string {
   if (typeof error === "object" && error && "message" in error) return String(error.message);
@@ -108,7 +107,7 @@ export const overlayApi = {
   focus: () => invoke("overlay_focus"),
   /** The window at a pixel and its nested parts there, from large to small. */
   targets: (at: Point) => invoke<Rect[]>("overlay_targets", { x: at.x, y: at.y }),
-  finish: (rect: Rect, action: CaptureAction) => invoke("finish_capture", { rect, action }),
+  finish: (rect: Rect) => invoke("finish_capture", { rect }),
   cancel: () => invoke("cancel_capture"),
   /** Tell the other displays that the selection now lives on this one. */
   claim: (label: string) => emit("overlay-claimed", label),

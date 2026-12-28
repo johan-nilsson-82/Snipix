@@ -1,7 +1,7 @@
 # Snipix
 
 Local-first screenshot and annotation tool built with Tauri 2, React and TypeScript.
-Press a shortcut, then click a window or a part of it, or drag over any region: it is saved at once as `image1.png`, `image2.png`… and opens in the editor. No account, no network, no telemetry.
+Press a shortcut, then click a window or a part of it, or drag over any region: it is copied to the clipboard, saved at once as `image1.png`, `image2.png`… and opens in the editor. No account, no network, no telemetry.
 
 **Status:** MVP, tested on Windows 11 only. The macOS and Linux code has never been compiled or run.
 See [docs/PROGRESS.md](docs/PROGRESS.md) for what has been tested.
@@ -19,7 +19,7 @@ See [docs/PROGRESS.md](docs/PROGRESS.md) for what has been tested.
 | Select by keyboard | Arrows, `Space` to start, arrows, `Enter` |
 | Magnifier zoom | `+` / `-` or `Ctrl`+wheel |
 | Whole display | `Ctrl+A` |
-| Take the same area as last time | `Ctrl+Shift+E` (change it in Settings), **Same area** or the tray menu. A box in the shape of a slide opens where you last used it. Drag it to move it, a corner to resize it, then press `Enter` or **Save**. Choose PowerPoint (16:9), 4:3 or any shape on the bar. **Copy** only puts it on the clipboard |
+| Take the same area as last time | `Ctrl+Shift+E` (change it in Settings), **Same area** or the tray menu. A box in the shape of a slide opens where you last used it. Drag it to move it, a corner to resize it, then press `Enter` or **Save**. Choose PowerPoint (16:9), 4:3 or any shape on the bar |
 | Save the whole screen in a game | `Ctrl+Shift+F12` (change it in Settings). Nothing opens and the game keeps running; a sound tells you that it is saved, or another sound that it failed. The picture is in the gallery afterwards |
 | Record a video | `Ctrl+Shift+R` (change it in Settings), **Record** or the tray menu, then choose a window, a part or a region. Windows only |
 | Stop recording | **Stop** on the small bar, either shortcut, or the tray menu |

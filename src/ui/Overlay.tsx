@@ -18,7 +18,7 @@ import {
   toPixel,
 } from "../core/selection";
 import type { Point, Rect } from "../core/types";
-import { api, type CaptureAction, errorMessage, on, overlayApi } from "../platform/api";
+import { api, errorMessage, on, overlayApi } from "../platform/api";
 import { paint } from "../platform/images";
 
 type Drag =
@@ -125,8 +125,8 @@ export function Overlay({ label }: { label: string }) {
     if (!same) void overlayApi.claim(label);
   };
 
-  const finish = useCallback((area: Rect | null, action: CaptureAction) => {
-    if (area) overlayApi.finish(area, action).catch((e) => setError(errorMessage(e)));
+  const finish = useCallback((area: Rect | null) => {
+    if (area) overlayApi.finish(area).catch((e) => setError(errorMessage(e)));
   }, []);
 
   // One question at a time; afterwards only the newest position still matters.
@@ -163,7 +163,7 @@ export function Overlay({ label }: { label: string }) {
         ? target
         : targetAt(await overlayApi.targets(at).catch(() => []), up);
     if (adjust) setRect(area);
-    else finish(area, "save");
+    else finish(area);
   };
 
   const changeZoom = useCallback((direction: number) => {
@@ -199,7 +199,7 @@ export function Overlay({ label }: { label: string }) {
         void overlayApi.cancel();
       } else if (e.key === "Enter") {
         if (drag && adjust) setDrag(null);
-        else finish(rect ?? target, "save");
+        else finish(rect ?? target);
       } else if (e.key === "PageUp" || e.key === "PageDown") {
         setUp((u) => stepTarget(targets, u, e.key === "PageUp" ? 1 : -1));
       } else if (e.key === " " && !drag && !same) {
@@ -211,11 +211,9 @@ export function Overlay({ label }: { label: string }) {
         setDrag(null);
         const all = reshape({ x: 0, y: 0, ...frame }, ratio, frame);
         setRect(all);
-        if (!adjust) finish(all, "save");
-      } else if (ctrl && e.key.toLowerCase() === "c") {
-        finish(rect, "copy");
-      } else if (ctrl && e.key.toLowerCase() === "s") {
-        finish(rect, "save");
+        if (!adjust) finish(all);
+      } else if (ctrl && ["c", "s"].includes(e.key.toLowerCase())) {
+        finish(rect);
       } else {
         return;
       }
@@ -294,7 +292,7 @@ export function Overlay({ label }: { label: string }) {
       return;
     }
     if (isClick) void pickTarget(cursor);
-    else if (!adjust) finish(area, "save");
+    else if (!adjust) finish(area);
   };
 
   const css = frame ? viewport.width / frame.width : 1;
@@ -329,7 +327,7 @@ export function Overlay({ label }: { label: string }) {
         <div
           className="selection"
           data-move=""
-          onDoubleClick={() => finish(rect, "save")}
+          onDoubleClick={() => finish(rect)}
           style={{ left: box.x, top: box.y, width: box.width, height: box.height }}
         >
           {!drag &&
@@ -383,7 +381,7 @@ export function Overlay({ label }: { label: string }) {
           viewport={viewport}
           rect={rect}
           video={video}
-          onAction={finish}
+          onFinish={() => finish(rect)}
           shape={same ? shape : undefined}
           onShape={(next) => {
             localStorage.setItem(SHAPE_KEY, next);
@@ -395,7 +393,7 @@ export function Overlay({ label }: { label: string }) {
       {same && !drag && (
         <p className="overlay-help overlay-help-top">
           {rect
-            ? "Drag the box to move it, or a corner to resize it. Enter saves, Esc cancels."
+            ? "Drag the box to move it, or a corner to resize it. Enter copies and saves, Esc cancels."
             : "Drag here to move the box to this display."}
         </p>
       )}
@@ -421,10 +419,10 @@ function OverlayActions(props: {
   /** Set if the shape can be chosen. */
   shape?: string;
   onShape: (shape: string) => void;
-  onAction: (rect: Rect, action: CaptureAction) => void;
+  onFinish: () => void;
 }) {
-  const { box, viewport, rect, video, shape, onAction } = props;
-  const width = shape ? 480 : 270;
+  const { box, viewport, rect, video, shape, onFinish } = props;
+  const width = shape ? 410 : 220;
   const below = box.y + box.height + 10;
   const top = below + 44 <= viewport.height ? below : Math.max(8, box.y + box.height - 54);
   const left = clamp(box.x + box.width - width, 8, viewport.width - width - 8);
@@ -456,20 +454,11 @@ function OverlayActions(props: {
       <button
         type="button"
         className="primary"
-        title={video ? undefined : "Save in the gallery and open in the editor (Enter)"}
-        onClick={() => onAction(rect, "save")}
+        title={video ? undefined : "Copy, save in the gallery and open in the editor (Enter)"}
+        onClick={() => onFinish()}
       >
         {video ? "Record" : "Save"}
       </button>
-      {!video && (
-        <button
-          type="button"
-          title="Only put it on the clipboard, to paste in another program (Ctrl+C)"
-          onClick={() => onAction(rect, "copy")}
-        >
-          Copy
-        </button>
-      )}
       <button type="button" onClick={() => void overlayApi.cancel()}>
         Cancel
       </button>

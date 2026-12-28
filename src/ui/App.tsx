@@ -64,6 +64,11 @@ function shadowed(picture: HTMLCanvasElement): Pixels {
   return ctx.getImageData(0, 0, canvas.width, canvas.height);
 }
 
+const savedNotice = (path: string, copyError: unknown) =>
+  copyError
+    ? { text: `Saved to ${path}, but not copied. ${errorMessage(copyError)}`, error: true }
+    : { text: `Copied, and saved to ${path}` };
+
 export function App() {
   const [workspace, dispatch] = useReducer(workspaceReducer, emptyWorkspace);
   const [tool, setTool] = useState<Tool>("arrow");
@@ -176,14 +181,19 @@ export function App() {
       insertImage(open ? exportDoc(open.doc)[0] : fromPixels(await api.openCapture(name)), at);
     });
 
-  const receiveCapture = useCallback(async () => {
-    const pixels = await api.takeCapture();
-    if (!pixels) return;
-    setShowGallery(false);
-    openImage(fromPixels(pixels), pixels.path);
-    if (pixels.path) setNotice({ text: `Saved to ${pixels.path}` });
-    void refreshCaptures();
-  }, [openImage, refreshCaptures]);
+  /** Every capture is copied too, unless there is a `copyError`. */
+  const receiveCapture = useCallback(
+    async (copyError?: unknown) => {
+      const pixels = await api.takeCapture();
+      if (!pixels) return;
+      setShowGallery(false);
+      openImage(fromPixels(pixels), pixels.path);
+      if (pixels.path) setNotice(savedNotice(pixels.path, copyError));
+      else if (copyError) setNotice({ text: errorMessage(copyError), error: true });
+      void refreshCaptures();
+    },
+    [openImage, refreshCaptures],
+  );
 
   useEffect(() => {
     void attempt(async () => {
@@ -195,7 +205,7 @@ export function App() {
       if (problem) setNotice({ text: errorMessage(problem), error: true });
     });
     const stops = [
-      on("capture-ready", () => void attempt(receiveCapture)),
+      on("capture-ready", (copyError) => void attempt(() => receiveCapture(copyError))),
       on<string>(
         "video-ready",
         (path) =>
@@ -206,8 +216,8 @@ export function App() {
             setVideo(list.find((c) => c.path === path) ?? null);
           }),
       ),
-      on<string>("capture-saved", (path) => {
-        setNotice({ text: `Saved to ${path}` });
+      on<[string, unknown]>("capture-saved", ([path, copyError]) => {
+        setNotice(savedNotice(path, copyError));
         void refreshCaptures();
       }),
       on("app-error", (e) => setNotice({ text: errorMessage(e), error: true })),

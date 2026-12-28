@@ -68,8 +68,8 @@ export function SettingsDialog(props: {
         onChange={(gameShortcut) => set({ gameShortcut })}
       />
       <p className="hint">
-        The game shortcut saves the whole screen at once and stays in the game. A sound tells you
-        that it is saved.
+        The game shortcut copies and saves the whole screen at once and stays in the game. A sound
+        tells you that it is saved.
       </p>
       <p className="hint">
         {capabilities.globalShortcut
