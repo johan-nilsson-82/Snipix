@@ -204,13 +204,17 @@ export function App() {
             setVideo(list.find((c) => c.path === path) ?? null);
           }),
       ),
+      on<string>("capture-saved", (path) => {
+        setNotice({ text: `Saved to ${path}` });
+        void refreshCaptures();
+      }),
       on("app-error", (e) => setNotice({ text: errorMessage(e), error: true })),
       on("quit-requested", () => setQuitting(true)),
     ];
     return () => {
       for (const stop of stops) stop();
     };
-  }, [attempt, receiveCapture]);
+  }, [attempt, receiveCapture, refreshCaptures]);
 
   const unsaved = workspace.tabs.some(isUnsaved);
   useEffect(() => void api.setUnsaved(unsaved), [unsaved]);
@@ -380,6 +384,7 @@ export function App() {
   const shown = (keys?: string) =>
     keys && capabilities?.globalShortcut ? displayShortcut(keys, capabilities.os) : null;
   const shortcut = shown(settings?.shortcut);
+  const gameShortcut = shown(settings?.gameShortcut);
   const videoShortcut = capabilities?.video ? shown(settings?.videoShortcut) : null;
 
   return (
@@ -572,6 +577,11 @@ export function App() {
                 {videoShortcut && (
                   <>
                     , <kbd>{videoShortcut}</kbd> to record a video
+                  </>
+                )}
+                {gameShortcut && (
+                  <>
+                    , <kbd>{gameShortcut}</kbd> to save the whole screen in a game
                   </>
                 )}
                 , or use the buttons above.

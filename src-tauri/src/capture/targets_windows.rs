@@ -13,6 +13,9 @@ use windows::{
     Win32::{
         Foundation::{HWND, LPARAM, RECT},
         Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS},
+        Graphics::Gdi::{
+            GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+        },
         System::{
             Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED},
             Threading::GetCurrentProcessId,
@@ -24,8 +27,9 @@ use windows::{
                 UIA_BoundingRectanglePropertyId, UIA_IsOffscreenPropertyId,
             },
             WindowsAndMessaging::{
-                EnumWindows, GetWindowLongW, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
-                SetWindowLongW, GWL_EXSTYLE, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
+                EnumWindows, GetForegroundWindow, GetWindowLongW, GetWindowThreadProcessId,
+                IsIconic, IsWindowVisible, SetWindowLongW, GWL_EXSTYLE, WS_EX_APPWINDOW,
+                WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
             },
         },
     },
@@ -80,6 +84,25 @@ unsafe fn visible_area(hwnd: HWND) -> Option<Area> {
     )
     .ok()?;
     (cloaked == 0).then(|| area(rect)).filter(|a| !a.is_empty())
+}
+
+/// A point on the display with the window that is in use. Games may hide the
+/// mouse pointer or leave it on another display.
+pub fn active_display() -> Option<(i32, i32)> {
+    let mut info = MONITORINFO {
+        cbSize: size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    unsafe {
+        let window = GetForegroundWindow();
+        if window.is_invalid() {
+            return None;
+        }
+        let monitor = MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST);
+        GetMonitorInfoW(monitor, &mut info)
+            .as_bool()
+            .then_some((info.rcMonitor.left, info.rcMonitor.top))
+    }
 }
 
 /// Browsers stop updating pages behind a window that covers them, and then

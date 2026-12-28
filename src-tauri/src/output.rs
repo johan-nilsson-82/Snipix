@@ -92,6 +92,20 @@ fn file_error(path: &Path, error: std::io::Error) -> AppError {
     AppError::File(format!("Could not save {}: {error}", path.display()))
 }
 
+/// The Windows sound for a notice or for an error.
+pub fn beep(success: bool) {
+    #[cfg(windows)]
+    {
+        use windows::Win32::{
+            System::Diagnostics::Debug::MessageBeep,
+            UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK},
+        };
+        let _ = unsafe { MessageBeep(if success { MB_OK } else { MB_ICONERROR }) };
+    }
+    #[cfg(not(windows))]
+    let _ = success;
+}
+
 pub fn write_png(image: &RgbaImage, path: &Path) -> AppResult<()> {
     fs::write(path, encode_png(image)?).map_err(|e| file_error(path, e))
 }

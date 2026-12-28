@@ -10,40 +10,53 @@ use crate::{
     AppState,
 };
 
+type Action = fn(&AppHandle);
+
 pub fn plugin() -> TauriPlugin<Wry> {
     tauri_plugin_global_shortcut::Builder::new().build()
 }
 
 /// Replace the current shortcuts. An empty one is off. If one of them fails,
-/// the other still works.
+/// the others still work.
 pub fn register(app: &AppHandle, settings: &Settings) -> AppResult<()> {
     let _ = app.global_shortcut().unregister_all();
     let capabilities = app.state::<AppState>().provider.capabilities();
     if !capabilities.global_shortcut {
         return Ok(());
     }
-    let capture = add(app, &settings.shortcut, Mode::Region);
-    if !capabilities.video {
-        return capture;
+    let mut actions: Vec<(&str, Action)> = vec![
+        (&settings.shortcut, |app| {
+            session::start(app, Mode::Region, Duration::ZERO)
+        }),
+        (&settings.game_shortcut, session::quick),
+    ];
+    if capabilities.video {
+        actions.push((&settings.video_shortcut, |app| {
+            session::start(app, Mode::Video, Duration::ZERO)
+        }));
     }
-    let video = if same(&settings.shortcut, &settings.video_shortcut) {
-        Err(AppError::Shortcut(
-            "Captures and videos need different shortcuts. Change one of them in Settings.".into(),
-        ))
-    } else {
-        add(app, &settings.video_shortcut, Mode::Video)
-    };
-    capture.and(video)
+    let mut result = Ok(());
+    for (i, (keys, action)) in actions.iter().enumerate() {
+        let added = if actions[..i].iter().any(|(other, _)| same(other, keys)) {
+            Err(AppError::Shortcut(
+                "Two shortcuts use the same keys. Change one of them in Settings.".into(),
+            ))
+        } else {
+            add(app, keys, *action)
+        };
+        result = result.and(added);
+    }
+    result
 }
 
-fn add(app: &AppHandle, shortcut: &str, mode: Mode) -> AppResult<()> {
+fn add(app: &AppHandle, shortcut: &str, action: Action) -> AppResult<()> {
     if shortcut.is_empty() {
         return Ok(());
     }
     app.global_shortcut()
         .on_shortcut(shortcut, move |app, _, event| {
             if event.state() == ShortcutState::Pressed {
-                session::start(app, mode, Duration::ZERO);
+                action(app);
             }
         })
         .map_err(|_| {
@@ -77,6 +90,9 @@ mod tests {
         let settings = Settings::default();
         assert!(settings.shortcut.parse::<Shortcut>().is_ok());
         assert!(settings.video_shortcut.parse::<Shortcut>().is_ok());
+        assert!(settings.game_shortcut.parse::<Shortcut>().is_ok());
         assert!(!same(&settings.shortcut, &settings.video_shortcut));
+        assert!(!same(&settings.shortcut, &settings.game_shortcut));
+        assert!(!same(&settings.video_shortcut, &settings.game_shortcut));
     }
 }

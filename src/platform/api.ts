@@ -18,6 +18,8 @@ export interface Capabilities {
 export interface Settings {
   shortcut: string;
   videoShortcut: string;
+  /** Saves the whole display without showing anything, for games. */
+  gameShortcut: string;
   delaySeconds: number;
   includeCursor: boolean;
   onboarded: boolean;

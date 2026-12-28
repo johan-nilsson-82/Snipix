@@ -10,6 +10,8 @@ use crate::error::{AppError, AppResult};
 pub struct Settings {
     pub shortcut: String,
     pub video_shortcut: String,
+    /// Saves the whole display without showing anything, for games.
+    pub game_shortcut: String,
     pub delay_seconds: u64,
     pub include_cursor: bool,
     pub onboarded: bool,
@@ -27,6 +29,7 @@ impl Default for Settings {
             shortcut: "CommandOrControl+Shift+S".into(),
             // Not V: many programs paste without formatting with that.
             video_shortcut: "CommandOrControl+Shift+R".into(),
+            game_shortcut: "CommandOrControl+Shift+F12".into(),
             delay_seconds: 0,
             include_cursor: false,
             onboarded: false,

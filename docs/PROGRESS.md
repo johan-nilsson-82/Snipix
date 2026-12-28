@@ -76,7 +76,18 @@ through the WebView2 debugging port.
 Automated tests cover numbering, geometry, undo, selection at five scale factors, exact export
 pixels and layer order.
 
+## Game shortcut (0.6.0, 2026-12-28)
+
+Tried with a Direct3D 11 test program that enters fullscreen and presses the real shortcut:
+
+- With Windows' fullscreen optimizations: three pictures, all four test colors exact, and the program stayed in
+  fullscreen and in front. This was before Desktop Duplication was added.
+- With these optimizations off (exclusive fullscreen): GDI and Graphics Capture both returned the desktop behind the
+  program. Desktop Duplication was added for this and **has not been tried yet**.
+
 ## Not tested
+
+- Desktop Duplication, in any situation, including region captures, which use it too. Real games, HDR, turned displays, and displays on another graphics card.
 
 - Video: clicking through the frame, recordings longer than a minute, other graphics cards, HDR displays,
   a full disk, the tray menu item, Show in folder, and other video players.

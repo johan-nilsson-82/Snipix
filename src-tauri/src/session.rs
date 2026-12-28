@@ -130,6 +130,34 @@ pub fn start(app: &AppHandle, mode: Mode, delay: Duration) {
     });
 }
 
+/// Save the whole display in use at once, without showing any window, so that a
+/// fullscreen game keeps running. A sound tells whether it worked.
+pub fn quick(app: &AppHandle) {
+    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+    let app = app.clone();
+    thread::spawn(move || {
+        let _turn = ONE_AT_A_TIME.lock();
+        let result = quick_capture(&app);
+        output::beep(result.is_ok());
+        // The editor may be hidden; it shows this the next time it is opened.
+        let _ = match result {
+            Ok(path) => app.emit_to(MAIN, "capture-saved", path),
+            Err(error) => app.emit_to(MAIN, "app-error", error),
+        };
+    });
+}
+
+fn quick_capture(app: &AppHandle) -> AppResult<PathBuf> {
+    let state = app.state::<AppState>();
+    state.provider.ensure_permission()?;
+    let include_cursor = state.settings.lock().unwrap().include_cursor;
+    let (x, y) = capture::active_display()
+        .or_else(|| app.cursor_position().ok().map(|p| (p.x as i32, p.y as i32)))
+        .unwrap_or_default();
+    let frame = state.provider.capture_display(x, y, include_cursor)?;
+    output::save_numbered(&frame.image, &commands::save_folder(app)?)
+}
+
 fn run(app: &AppHandle, id: u64, mode: Mode, delay: Duration) -> AppResult<()> {
     let state = app.state::<AppState>();
     state.provider.ensure_permission()?;

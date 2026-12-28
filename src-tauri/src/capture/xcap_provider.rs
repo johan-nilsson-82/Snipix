@@ -1,3 +1,4 @@
+use image::RgbaImage;
 use xcap::{Monitor, XCapError};
 
 use super::{Capabilities, CaptureProvider, Display, Frame};
@@ -51,10 +52,28 @@ impl CaptureProvider for XcapProvider {
             .map(|monitor| capture(monitor, include_cursor).map_err(capture_error))
             .collect()
     }
+
+    fn capture_display(&self, x: i32, y: i32, include_cursor: bool) -> AppResult<Frame> {
+        Monitor::from_point(x, y)
+            .and_then(|monitor| capture(&monitor, include_cursor))
+            .map_err(capture_error)
+    }
+}
+
+#[cfg(windows)]
+fn picture(monitor: &Monitor) -> Result<RgbaImage, XCapError> {
+    let (x, y) = (monitor.x()?, monitor.y()?);
+    crate::video_windows::picture((x, y), monitor.width()?, monitor.height()?)
+        .or_else(|_| monitor.capture_image())
+}
+
+#[cfg(not(windows))]
+fn picture(monitor: &Monitor) -> Result<RgbaImage, XCapError> {
+    monitor.capture_image()
 }
 
 fn capture(monitor: &Monitor, include_cursor: bool) -> Result<Frame, XCapError> {
-    let mut image = monitor.capture_image()?;
+    let mut image = picture(monitor)?;
     // A desktop frame is opaque; some backends leave the alpha byte undefined.
     for pixel in image.pixels_mut() {
         pixel.0[3] = 255;

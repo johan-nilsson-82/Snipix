@@ -55,6 +55,16 @@ export function SettingsDialog(props: {
           onChange={(videoShortcut) => set({ videoShortcut })}
         />
       )}
+      <ShortcutField
+        label="Game shortcut"
+        value={draft.gameShortcut}
+        capabilities={capabilities}
+        onChange={(gameShortcut) => set({ gameShortcut })}
+      />
+      <p className="hint">
+        The game shortcut saves the whole screen at once and stays in the game. A sound tells you
+        that it is saved.
+      </p>
       <p className="hint">
         {capabilities.globalShortcut
           ? "Click a field and press the keys. Backspace turns the shortcut off."

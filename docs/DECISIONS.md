@@ -47,3 +47,6 @@
 15. **Columns come from the places of the words.** Wide gaps divide a row, and columns must line up in at
    least two rows, so ordinary text is not taken for a table. The result is a tab-separated text file:
    Excel pastes it as cells, and any program can open it.
+16. **Three ways to take a picture on Windows.** Desktop Duplication first, then Graphics Capture, then GDI.
+   With a game in exclusive fullscreen the last two return the desktop behind it, without an error. The
+   game shortcut opens no window, because that would make such a game minimize.

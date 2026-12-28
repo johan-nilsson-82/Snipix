@@ -10,10 +10,14 @@ mod targets_windows;
 mod xcap_provider;
 
 #[cfg(windows)]
-pub use targets_windows::{mark_as_overlay, parts_at, windows};
+pub use targets_windows::{active_display, mark_as_overlay, parts_at, windows};
 #[cfg(not(windows))]
 pub fn windows() -> Vec<Window> {
     Vec::new()
+}
+#[cfg(not(windows))]
+pub fn active_display() -> Option<(i32, i32)> {
+    None
 }
 #[cfg(not(windows))]
 pub fn parts_at(_window: isize, _x: i32, _y: i32) -> Vec<Area> {
@@ -111,4 +115,6 @@ pub trait CaptureProvider: Send + Sync {
     fn ensure_permission(&self) -> AppResult<()>;
     /// Capture every display at its native resolution.
     fn capture_displays(&self, include_cursor: bool) -> AppResult<Vec<Frame>>;
+    /// Capture only the display that shows this point.
+    fn capture_display(&self, x: i32, y: i32, include_cursor: bool) -> AppResult<Frame>;
 }

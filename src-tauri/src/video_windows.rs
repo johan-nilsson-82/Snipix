@@ -25,9 +25,10 @@ use windows::{
                 D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext, ID3D11Multithread,
                 ID3D11Texture2D, ID3D11VideoContext1, ID3D11VideoDevice, ID3D11VideoProcessor,
                 ID3D11VideoProcessorEnumerator, ID3D11VideoProcessorInputView,
-                D3D11_BIND_RENDER_TARGET, D3D11_BOX, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
-                D3D11_CREATE_DEVICE_VIDEO_SUPPORT, D3D11_SDK_VERSION, D3D11_TEX2D_VPIV,
-                D3D11_TEX2D_VPOV, D3D11_TEXTURE2D_DESC, D3D11_USAGE_DEFAULT,
+                D3D11_BIND_RENDER_TARGET, D3D11_BOX, D3D11_CPU_ACCESS_READ,
+                D3D11_CREATE_DEVICE_BGRA_SUPPORT, D3D11_CREATE_DEVICE_VIDEO_SUPPORT,
+                D3D11_MAPPED_SUBRESOURCE, D3D11_MAP_READ, D3D11_SDK_VERSION, D3D11_TEX2D_VPIV,
+                D3D11_TEX2D_VPOV, D3D11_TEXTURE2D_DESC, D3D11_USAGE_DEFAULT, D3D11_USAGE_STAGING,
                 D3D11_VIDEO_FRAME_FORMAT_PROGRESSIVE, D3D11_VIDEO_PROCESSOR_CONTENT_DESC,
                 D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC, D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC_0,
                 D3D11_VIDEO_PROCESSOR_OUTPUT_VIEW_DESC, D3D11_VIDEO_PROCESSOR_OUTPUT_VIEW_DESC_0,
@@ -38,9 +39,10 @@ use windows::{
                 Common::{
                     DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709,
                     DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P709, DXGI_FORMAT,
-                    DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_NV12, DXGI_RATIONAL, DXGI_SAMPLE_DESC,
+                    DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_NV12, DXGI_MODE_ROTATION_IDENTITY,
+                    DXGI_RATIONAL, DXGI_SAMPLE_DESC,
                 },
-                IDXGIDevice,
+                IDXGIDevice, IDXGIOutput1, DXGI_OUTDUPL_FRAME_INFO,
             },
             Gdi::{
                 DeleteObject, GetDC, GetDIBits, GetObjectW, MonitorFromPoint, ReleaseDC, BITMAP,
@@ -73,6 +75,65 @@ pub struct Source {
     pub y: u32,
     pub width: u32,
     pub height: u32,
+}
+
+/// One picture of a whole display. Games in exclusive fullscreen bypass the
+/// desktop, and then only Desktop Duplication sees them: the other ways return
+/// the desktop behind the game, without an error. So it comes first.
+pub fn picture(screen: (i32, i32), width: u32, height: u32) -> Result<RgbaImage> {
+    let gpu = Gpu::new()?;
+    duplicate(&gpu, screen, width, height).or_else(|_| {
+        let source = Source {
+            screen,
+            x: 0,
+            y: 0,
+            width,
+            height,
+        };
+        let mut screen = Screen::open(&gpu, &source, width, height, false)?;
+        screen.wait(&gpu, Duration::from_secs(1))?;
+        gpu.read(&screen.picture, width, height)
+    })
+}
+
+/// Fails for a display that is turned or belongs to another graphics card.
+fn duplicate(gpu: &Gpu, (x, y): (i32, i32), width: u32, height: u32) -> Result<RgbaImage> {
+    const LIMIT: Duration = Duration::from_millis(300);
+    let monitor = unsafe { MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST) };
+    unsafe {
+        let adapter = gpu.device.cast::<IDXGIDevice>()?.GetAdapter()?;
+        let mut index = 0;
+        let output = loop {
+            let output = adapter.EnumOutputs(index)?;
+            if output.GetDesc()?.Monitor == monitor {
+                break output.cast::<IDXGIOutput1>()?;
+            }
+            index += 1;
+        };
+        let duplication = output.DuplicateOutput(&gpu.device)?;
+        let begin = Instant::now();
+        loop {
+            let left = LIMIT.saturating_sub(begin.elapsed());
+            let mut info = DXGI_OUTDUPL_FRAME_INFO::default();
+            let mut frame = None;
+            duplication.AcquireNextFrame(left.as_millis() as u32, &mut info, &mut frame)?;
+            // Without a time only the mouse moved, and the picture may be empty.
+            if info.LastPresentTime != 0 {
+                let texture: ID3D11Texture2D = frame.ok_or_else(|| Error::from(E_FAIL))?.cast()?;
+                let mut description = D3D11_TEXTURE2D_DESC::default();
+                texture.GetDesc(&mut description);
+                if (description.Width, description.Height, description.Format)
+                    != (width, height, DXGI_FORMAT_B8G8R8A8_UNORM)
+                    || duplication.GetDesc().Rotation.0 > DXGI_MODE_ROTATION_IDENTITY.0
+                {
+                    return Err(Error::from(E_FAIL));
+                }
+                return gpu.read(&texture, width, height);
+            }
+            drop(frame);
+            duplication.ReleaseFrame()?;
+        }
+    }
 }
 
 /// COM and Media Foundation for the current thread.
@@ -115,17 +176,11 @@ fn run(source: &Source, path: &Path, stop: &AtomicBool, started: impl FnOnce()) 
     // H.264 only knows even sizes.
     let (width, height) = (source.width & !1, source.height & !1);
     let hardware = hardware_works(&gpu, path, width, height).is_ok();
-    let mut screen = Screen::open(&gpu, source, width, height)?;
+    let mut screen = Screen::open(&gpu, source, width, height, true)?;
     let colors = Colors::new(&gpu, &screen.picture, width, height)?;
     let encoder = Encoder::new(&gpu, path, width, height, hardware)?;
 
-    let waiting = Instant::now();
-    while !screen.update(&gpu)? {
-        if waiting.elapsed() > Duration::from_secs(3) {
-            return Err(Error::new(E_FAIL, "The screen did not send any picture."));
-        }
-        sleep(Duration::from_millis(5));
-    }
+    screen.wait(&gpu, Duration::from_secs(3))?;
     started();
 
     let begin = Instant::now();
@@ -221,6 +276,50 @@ impl Gpu {
         }
         texture.ok_or_else(|| Error::from(E_FAIL))
     }
+
+    /// Copies a picture from the graphics card.
+    fn read(&self, picture: &ID3D11Texture2D, width: u32, height: u32) -> Result<RgbaImage> {
+        let description = D3D11_TEXTURE2D_DESC {
+            Width: width,
+            Height: height,
+            MipLevels: 1,
+            ArraySize: 1,
+            Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+            SampleDesc: DXGI_SAMPLE_DESC {
+                Count: 1,
+                Quality: 0,
+            },
+            Usage: D3D11_USAGE_STAGING,
+            CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32,
+            ..Default::default()
+        };
+        let mut texture = None;
+        let mut image = RgbaImage::new(width, height);
+        let row = width as usize * 4;
+        unsafe {
+            self.device
+                .CreateTexture2D(&description, None, Some(&mut texture))?;
+            let texture = texture.ok_or_else(|| Error::from(E_FAIL))?;
+            self.context.CopyResource(&texture, picture);
+            let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
+            self.context
+                .Map(&texture, 0, D3D11_MAP_READ, 0, Some(&mut mapped))?;
+            for (y, out) in image.chunks_exact_mut(row).enumerate() {
+                let start = mapped.pData.cast::<u8>().add(y * mapped.RowPitch as usize);
+                let pixels = std::slice::from_raw_parts(start, row);
+                for (to, from) in out
+                    .as_chunks_mut::<4>()
+                    .0
+                    .iter_mut()
+                    .zip(pixels.as_chunks::<4>().0)
+                {
+                    *to = [from[2], from[1], from[0], 255];
+                }
+            }
+            self.context.Unmap(&texture, 0);
+        }
+        Ok(image)
+    }
 }
 
 /// Keeps `picture` up to date with one part of a display.
@@ -232,7 +331,7 @@ struct Screen {
 }
 
 impl Screen {
-    fn open(gpu: &Gpu, source: &Source, width: u32, height: u32) -> Result<Self> {
+    fn open(gpu: &Gpu, source: &Source, width: u32, height: u32, cursor: bool) -> Result<Self> {
         let point = POINT {
             x: source.screen.0,
             y: source.screen.1,
@@ -252,7 +351,7 @@ impl Screen {
             item.Size()?,
         )?;
         let session = pool.CreateCaptureSession(&item)?;
-        session.SetIsCursorCaptureEnabled(true)?;
+        session.SetIsCursorCaptureEnabled(cursor)?;
         // Older versions of Windows insist on their yellow border.
         let _ = session.SetIsBorderRequired(false);
         session.StartCapture()?;
@@ -269,6 +368,17 @@ impl Screen {
             },
             picture: gpu.texture(width, height, DXGI_FORMAT_B8G8R8A8_UNORM)?,
         })
+    }
+
+    fn wait(&mut self, gpu: &Gpu, limit: Duration) -> Result<()> {
+        let waiting = Instant::now();
+        while !self.update(gpu)? {
+            if waiting.elapsed() > limit {
+                return Err(Error::new(E_FAIL, "The screen did not send any picture."));
+            }
+            sleep(Duration::from_millis(5));
+        }
+        Ok(())
     }
 
     /// Takes over the newest frame. Returns whether there was one.

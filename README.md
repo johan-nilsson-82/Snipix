@@ -19,6 +19,7 @@ See [docs/PROGRESS.md](docs/PROGRESS.md) for what has been tested.
 | Select by keyboard | Arrows, `Space` to start, arrows, `Enter` |
 | Magnifier zoom | `+` / `-` or `Ctrl`+wheel |
 | Whole display | `Ctrl+A` |
+| Save the whole screen in a game | `Ctrl+Shift+F12` (change it in Settings). Nothing opens and the game keeps running; a sound tells you that it is saved, or another sound that it failed. The picture is in the gallery afterwards |
 | Record a video | `Ctrl+Shift+R` (change it in Settings), **Record** or the tray menu, then choose a window, a part or a region. Windows only |
 | Stop recording | **Stop** on the small bar, either shortcut, or the tray menu |
 | Save changes | `Ctrl+S` updates the same file, `Ctrl+Alt+S` saves as a new one |
