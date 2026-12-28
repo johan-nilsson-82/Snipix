@@ -33,11 +33,11 @@ const REFRESH = 300;
 const ZOOM_KEY = "loupe-zoom";
 const SHAPE_KEY = "same-area-shape";
 const SHAPES: Record<string, { ratio: Ratio; title: string }> = {
-  "16:9": { ratio: 16 / 9, title: "Shape of a PowerPoint slide" },
+  PowerPoint: { ratio: 16 / 9, title: "Shape of a PowerPoint slide (16:9)" },
   "4:3": { ratio: 4 / 3, title: "Shape of an older PowerPoint slide" },
   Free: { ratio: null, title: "Any shape" },
 };
-const DEFAULT_SHAPE = "16:9";
+const DEFAULT_SHAPE = "PowerPoint";
 const ARROWS: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
   ArrowRight: [1, 0],
@@ -424,7 +424,7 @@ function OverlayActions(props: {
   onAction: (rect: Rect, action: CaptureAction) => void;
 }) {
   const { box, viewport, rect, video, shape, onAction } = props;
-  const width = shape ? 430 : 270;
+  const width = shape ? 480 : 270;
   const below = box.y + box.height + 10;
   const top = below + 44 <= viewport.height ? below : Math.max(8, box.y + box.height - 54);
   const left = clamp(box.x + box.width - width, 8, viewport.width - width - 8);
@@ -453,11 +453,20 @@ function OverlayActions(props: {
           ))}
         </span>
       )}
-      <button type="button" className="primary" onClick={() => onAction(rect, "save")}>
+      <button
+        type="button"
+        className="primary"
+        title={video ? undefined : "Save in the gallery and open in the editor (Enter)"}
+        onClick={() => onAction(rect, "save")}
+      >
         {video ? "Record" : "Save"}
       </button>
       {!video && (
-        <button type="button" onClick={() => onAction(rect, "copy")}>
+        <button
+          type="button"
+          title="Only put it on the clipboard, to paste in another program (Ctrl+C)"
+          onClick={() => onAction(rect, "copy")}
+        >
           Copy
         </button>
       )}

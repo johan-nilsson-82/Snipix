@@ -1,6 +1,6 @@
 [package]
 name = "snipix"
-version = "0.7.0"
+version = "0.7.1"
 description = "Local-first screenshot and annotation tool"
 edition = "2021"
 publish = false
