@@ -28,6 +28,7 @@ import { Canvas } from "./Canvas";
 import { Dialog } from "./Dialog";
 import { CAPTURE_DRAG, Filmstrip } from "./Filmstrip";
 import { Gallery } from "./Gallery";
+import { HelpDialog } from "./HelpDialog";
 import { Icon } from "./Icon";
 import { Properties } from "./Properties";
 import { SettingsDialog } from "./SettingsDialog";
@@ -75,6 +76,7 @@ export function App() {
   const [closing, setClosing] = useState<Tab | null>(null);
   const [quitting, setQuitting] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
   const [showGallery, setShowGallery] = useState(false);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [capabilities, setCapabilities] = useState<Capabilities | null>(null);
@@ -343,6 +345,7 @@ export function App() {
       return;
     }
     if (e.altKey) return;
+    if (key === "?" || key === "f1") return run(() => setShowHelp(true));
     if (key === "g" && captures.length > 0) return run(openGallery);
     if (!tab) return;
     const step = e.shiftKey ? 10 : 1;
@@ -473,6 +476,15 @@ export function App() {
             </button>
           </>
         )}
+        <button
+          type="button"
+          aria-label="Keyboard shortcuts"
+          title="Keyboard shortcuts (?)"
+          disabled={!settings || !capabilities}
+          onClick={() => setShowHelp(true)}
+        >
+          <Icon name="help" />
+        </button>
         <button
           type="button"
           aria-label="Settings"
@@ -680,6 +692,18 @@ export function App() {
             </button>
           </div>
         </Dialog>
+      )}
+      {showHelp && settings && capabilities && (
+        <HelpDialog
+          settings={settings}
+          capabilities={capabilities}
+          tools={tools}
+          onSettings={() => {
+            setShowHelp(false);
+            setShowSettings(true);
+          }}
+          onClose={() => setShowHelp(false)}
+        />
       )}
       {showSettings && settings && capabilities && (
         <SettingsDialog

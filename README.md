@@ -59,6 +59,8 @@ not follow a window that is moved, and it shows whatever covers that area.
 
 Screenshots go to `Pictures\Snipix`; change the folder in Settings.
 
+Press `?` or `F1`, or the question mark at the top, for a list of all shortcuts.
+
 In the editor: `V` select, `A` arrow, `L` line, `R` box, `T` text, `N` numbered step, `P` pen,
 `H` highlight, `B` hide, `C` crop, `X` copy text. `Ctrl+V` pastes an image as a layer, `[` and `]` change layer order,
 `Shift` snaps lines to 45° or temporarily switches the aspect lock, `Ctrl`+wheel zooms and

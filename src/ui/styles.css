@@ -801,3 +801,42 @@ html[data-window="recorder-frame"] body {
   flex: 1;
   font-size: 16px;
 }
+
+dialog.help-dialog {
+  width: min(1080px, 94vw);
+}
+.help-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 0 28px;
+  max-height: 76vh;
+  overflow: auto;
+  outline: none;
+}
+.help-dialog h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.help-dialog dl {
+  margin: 0 0 12px;
+}
+.help-dialog section {
+  margin-bottom: 20px;
+}
+.help-dialog dl > div {
+  display: grid;
+  grid-template-columns: 128px 1fr;
+  gap: 10px;
+  align-items: baseline;
+  padding: 2px 0;
+}
+.help-dialog dd {
+  margin: 0;
+}
+.help-dialog kbd {
+  display: inline-block;
+}
+.help-dialog .buttons .hint {
+  margin-right: auto;
+  align-self: center;
+}

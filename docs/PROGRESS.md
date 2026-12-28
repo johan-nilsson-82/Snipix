@@ -86,6 +86,11 @@ Tried with a Direct3D 11 test program that enters fullscreen and presses the rea
   program. Desktop Duplication was added for this.
 - The user took a picture in Resident Evil 6, which appears to use exclusive fullscreen, and reported that it worked.
 
+## Shortcut list (0.6.1, 2026-12-28)
+
+In the release build with a hidden window: opens with `?`, `F1` and the button, closes with Esc and Close, shows the
+shortcuts from Settings, leads to Settings, and scrolls at the smallest window size.
+
 ## Not tested
 
 - Desktop Duplication with region captures, which use it too. Other games, HDR, turned displays, and displays on another graphics card.
