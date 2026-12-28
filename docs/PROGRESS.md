@@ -48,7 +48,8 @@ through the WebView2 debugging port.
   inside a page in Edge. Other programs were not checked one by one.
 - Gallery with 400 pictures. Deleting three of eight put them in the Recycle Bin; the open one without
   changes closed, the edited one stayed open and was saved under a new number.
-- Text with columns, nine drawn pictures of tables, forms, code and prose plus a 4K one: every column was right,
+- Text with columns, nine drawn pictures of tables, forms, code and prose plus a 4K one: every column was right
+  except in a table of only digits, where one row of four was found,
   two prose columns were read one after the other, and indents became tabs. 293 of 300 cells of the 4K table
   were exact; the others were dates that lost signs. Opening, correcting and reopening the saved text.
 - Copying text: five lines of English, Swedish and code at 16 to 24 px, dark on light and light on dark,
