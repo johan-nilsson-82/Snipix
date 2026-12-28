@@ -18,7 +18,7 @@ use windows::{
         },
         System::{
             Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED},
-            Threading::GetCurrentProcessId,
+            Threading::{AttachThreadInput, GetCurrentProcessId, GetCurrentThreadId},
         },
         UI::{
             Accessibility::{
@@ -28,8 +28,8 @@ use windows::{
             },
             WindowsAndMessaging::{
                 EnumWindows, GetForegroundWindow, GetWindowLongW, GetWindowThreadProcessId,
-                IsIconic, IsWindowVisible, SetWindowLongW, GWL_EXSTYLE, WS_EX_APPWINDOW,
-                WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
+                IsHungAppWindow, IsIconic, IsWindowVisible, SetForegroundWindow, SetWindowLongW,
+                GWL_EXSTYLE, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
             },
         },
     },
@@ -104,6 +104,26 @@ pub fn active_display() -> Option<(i32, i32)> {
         GetMonitorInfoW(monitor, &mut info)
             .as_bool()
             .then_some((info.rcMonitor.left, info.rcMonitor.top))
+    }
+}
+
+/// Windows can refuse to give the keyboard to a window while another program is in use. It
+/// allows it to a thread that shares its input with that program, so do that for a moment.
+pub fn bring_to_front(window: isize) {
+    let hwnd = HWND(window as *mut _);
+    unsafe {
+        let front = GetForegroundWindow();
+        if front == hwnd || SetForegroundWindow(hwnd).as_bool() && GetForegroundWindow() == hwnd {
+            return;
+        }
+        if front.is_invalid() || IsHungAppWindow(front).as_bool() {
+            return;
+        }
+        let (own, other) = (GetCurrentThreadId(), GetWindowThreadProcessId(front, None));
+        if AttachThreadInput(own, other, true).as_bool() {
+            let _ = SetForegroundWindow(hwnd);
+            let _ = AttachThreadInput(own, other, false);
+        }
     }
 }
 

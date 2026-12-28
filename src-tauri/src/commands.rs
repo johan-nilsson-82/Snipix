@@ -101,7 +101,7 @@ pub async fn overlay_ready(app: AppHandle, window: WebviewWindow) {
 
 #[tauri::command]
 pub async fn overlay_focus(window: WebviewWindow) {
-    let _ = window.set_focus();
+    session::focus_overlay(&window);
 }
 
 /// Window and window parts under a pixel, from large to small.

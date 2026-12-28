@@ -14,7 +14,7 @@ mod xcap_provider;
 #[cfg(windows)]
 pub use source_windows::source;
 #[cfg(windows)]
-pub use targets_windows::{active_display, mark_as_overlay, parts_at, windows};
+pub use targets_windows::{active_display, bring_to_front, mark_as_overlay, parts_at, windows};
 #[cfg(not(windows))]
 pub fn windows() -> Vec<Window> {
     Vec::new()

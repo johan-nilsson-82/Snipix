@@ -347,8 +347,20 @@ pub fn overlay_ready(app: &AppHandle, window: &WebviewWindow) {
         capture::mark_as_overlay(handle.0 as isize);
     }
     if focus || app.webview_windows().len() == 2 {
-        let _ = window.set_focus();
+        focus_overlay(window);
     }
+}
+
+/// The window can be in front while the page in it does not have the keyboard: showing it
+/// already activates it, and focusing a window that is in front does nothing.
+pub fn focus_overlay(window: &WebviewWindow) {
+    #[cfg(windows)]
+    if let Ok(handle) = window.hwnd() {
+        capture::bring_to_front(handle.0 as isize);
+    }
+    let _ = window.set_focus();
+    let webview: &tauri::Webview = window.as_ref();
+    let _ = webview.set_focus();
 }
 
 #[derive(Serialize)]

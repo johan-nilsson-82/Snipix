@@ -123,8 +123,10 @@ window, starting at login, opening Snipix again from Applications, and a capture
 ## Which program a window belongs to (2026-12-28)
 
 On the user's computer all 10 open windows gave a program and its file name (an ignored test, run by hand). The box by
-the pointer was tested in headless Edge with a stand-in for the native side, as were the + and - keys. Not seen in the
-real program, and not tried with Store apps or programs run as administrator.
+the pointer was tested in headless Edge with a stand-in for the native side, as were the + and - keys. The user reported that + and - do
+nothing while the wheel works, so the capture window lacked the keyboard. It now asks for it more firmly and again when
+the mouse moves. On a separate invisible desktop, a test copy gets the keyboard on both displays; the refusal by Windows
+could not be reproduced there. The program name was not seen in the real program, and not tried with Store apps or programs run as administrator.
 
 ## macOS disk image (2026-12-28)
 

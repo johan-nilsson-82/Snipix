@@ -118,8 +118,17 @@ export function Overlay({ label }: { label: string }) {
     [label, setRect],
   );
 
+  /** When the keyboard was last asked for; the system can refuse it. */
+  const asked = useRef(0);
   const activate = () => {
-    if (active) return;
+    if (active) {
+      if (!document.hasFocus() && Date.now() - asked.current > REFRESH) {
+        asked.current = Date.now();
+        void overlayApi.focus();
+      }
+      return;
+    }
+    asked.current = Date.now();
     setActive(true);
     void overlayApi.focus();
     // The box stays on its display until another one is drawn elsewhere.
