@@ -25,6 +25,7 @@ import {
 } from "../platform/api";
 import { createCanvas, fromFile, fromPixels, images, type Pixels } from "../platform/images";
 import { Canvas } from "./Canvas";
+import { watchShift } from "./DeleteButton";
 import { Dialog } from "./Dialog";
 import { CAPTURE_DRAG, Filmstrip } from "./Filmstrip";
 import { Gallery } from "./Gallery";
@@ -103,6 +104,8 @@ export function App() {
       setNotice({ text: errorMessage(e), error: true });
     }
   }, []);
+
+  useEffect(watchShift, []);
 
   useEffect(() => {
     if (!notice || notice.error) return;

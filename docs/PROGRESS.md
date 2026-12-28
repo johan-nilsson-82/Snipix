@@ -113,7 +113,7 @@ were tested in headless Edge with a stand-in for the native side. Deleting has n
 ## Deleting from the strip, and for good (0.1.2, 2026-12-28)
 
 Tested in headless Edge with a stand-in for the native side: the red cross in the strip and the gallery, with and without
-Shift, and double clicks. Deleting files for good is unit tested. Not clicked in the real program.
+Shift, and double clicks. Since 0.1.3 the button is a trash can that becomes a cross while Shift is held. Deleting files for good is unit tested. Not clicked in the real program.
 
 ## macOS disk image (2026-12-28)
 

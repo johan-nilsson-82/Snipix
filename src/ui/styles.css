@@ -576,6 +576,13 @@ dialog.text-dialog.wide {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
+.tile-delete .icon + .icon,
+:root.shift .tile-delete .icon {
+  display: none;
+}
+:root.shift .tile-delete .icon + .icon {
+  display: block;
+}
 .filmstrip .tile {
   flex: none;
 }
