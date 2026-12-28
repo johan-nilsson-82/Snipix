@@ -127,11 +127,11 @@ pub enum Kind {
 }
 
 impl Kind {
-    fn file_name(self, number: u64) -> String {
+    fn file_name(self, number: u64, stamp: &str) -> String {
         match self {
-            Kind::Image => format!("image{number}.png"),
-            Kind::Video => format!("video{number}.mp4"),
-            Kind::Text => format!("text{number}.txt"),
+            Kind::Image => format!("image{number}{stamp}.png"),
+            Kind::Video => format!("video{number}{stamp}.mp4"),
+            Kind::Text => format!("text{number}{stamp}.txt"),
         }
     }
 
@@ -144,27 +144,50 @@ impl Kind {
         }
     }
 
-    /// Kind and number for a name like `image12.png`; `None` for any other name.
+    /// Kind and number for a name like `image12 2026-12-28 22.30.05.png`, or like
+    /// `image12.png` from before there were dates; `None` for any other name.
     fn parse(name: &str) -> Option<(Kind, u32)> {
         let name = name.to_lowercase();
         let (name, extension) = name.rsplit_once('.')?;
         let kind = Kind::of(extension)?;
-        let number = name.strip_prefix(match kind {
+        let rest = name.strip_prefix(match kind {
             Kind::Image => "image",
             Kind::Video => "video",
             Kind::Text => "text",
         })?;
-        Some((kind, number.parse().ok()?))
+        let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
+        let (number, stamp) = rest.split_at(digits);
+        (stamp.is_empty() || is_stamp(stamp)).then_some((kind, number.parse().ok()?))
     }
 }
 
-/// Create the next `image1.png`, `image2.png`… or `video1.mp4`… as an empty file.
+/// The local time for in a file name. Colons are not allowed there.
+fn stamp() -> String {
+    chrono::Local::now()
+        .format(" %Y-%m-%d %H.%M.%S")
+        .to_string()
+}
+
+fn is_stamp(text: &str) -> bool {
+    const PATTERN: &[u8] = b" 0000-00-00 00.00.00";
+    text.len() == PATTERN.len()
+        && text.bytes().zip(PATTERN).all(|(c, &p)| match p {
+            b'0' => c.is_ascii_digit(),
+            _ => c == p,
+        })
+}
+
+/// Create the next `image1`, `image2`… or `video1`…, with the date and time, as an empty file.
 /// Counts on from the highest existing number and never overwrites a file.
 pub fn reserve(folder: &Path, kind: Kind) -> AppResult<(File, PathBuf)> {
+    reserve_at(folder, kind, &stamp())
+}
+
+fn reserve_at(folder: &Path, kind: Kind, stamp: &str) -> AppResult<(File, PathBuf)> {
     fs::create_dir_all(folder).map_err(|e| file_error(folder, e))?;
     let mut number = next_number(folder, kind).map_err(|e| file_error(folder, e))?;
     loop {
-        let path = folder.join(kind.file_name(number));
+        let path = folder.join(kind.file_name(number, stamp));
         match File::create_new(&path) {
             Ok(file) => return Ok((file, path)),
             Err(e) if e.kind() == ErrorKind::AlreadyExists => number += 1,
@@ -429,6 +452,41 @@ mod tests {
         })
     }
 
+    /// Like a capture from before there were dates in the names.
+    fn save_plain(folder: &Path) -> AppResult<PathBuf> {
+        let (mut file, path) = reserve_at(folder, Kind::Image, "")?;
+        file.write_all(&encode_png(&sample())?).unwrap();
+        Ok(path)
+    }
+
+    #[test]
+    fn new_names_have_the_local_time() {
+        let dir = std::env::temp_dir().join(format!("snipix-stamp-{}", std::process::id()));
+        save_plain(&dir).unwrap();
+        let path = save_numbered(&sample(), &dir).unwrap();
+        let name = path.file_name().unwrap().to_str().unwrap();
+        let time = name
+            .strip_prefix("image2 ")
+            .and_then(|n| n.strip_suffix(".png"))
+            .unwrap();
+        let time = chrono::NaiveDateTime::parse_from_str(time, "%Y-%m-%d %H.%M.%S").unwrap();
+        let age = chrono::Local::now().naive_local() - time;
+        assert!((0..60).contains(&age.num_seconds()));
+        assert_eq!(read_capture(&dir, name).unwrap().0, sample());
+        // Old and new names count on together.
+        assert_eq!(save_plain(&dir).unwrap(), dir.join("image3.png"));
+        assert_eq!(list_captures(&dir).unwrap().len(), 3);
+        for other in [
+            "image2 2026-12-28.png",
+            "image2 copy.png",
+            "image 2026-12-28 22.30.05.png",
+            "image2 2026-12-28 22.30.05 (1).png",
+        ] {
+            assert_eq!(Kind::parse(other), None, "{other}");
+        }
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
     #[test]
     #[ignore = "replaces what is on the clipboard"]
     fn a_capture_is_saved_and_copied() {
@@ -465,7 +523,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("snipix-names-{}", std::process::id()));
         let folder = dir.join("created/on demand");
         let name = || {
-            let path = save_numbered(&sample(), &folder).unwrap();
+            let path = save_plain(&folder).unwrap();
             path.file_name().unwrap().to_str().unwrap().to_owned()
         };
         assert_eq!(name(), "image1.png");
@@ -484,7 +542,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("snipix-list-{}", std::process::id()));
         assert!(list_captures(&dir).unwrap().is_empty());
         for _ in 0..11 {
-            save_numbered(&sample(), &dir).unwrap();
+            save_plain(&dir).unwrap();
         }
         fs::write(dir.join("holiday.png"), "").unwrap();
         let names: Vec<_> = list_captures(&dir)
@@ -521,10 +579,10 @@ mod tests {
             captures.into_iter().map(|c| c.name).collect()
         };
         for _ in 0..2 {
-            save_numbered(&sample(), &dir).unwrap();
+            save_plain(&dir).unwrap();
         }
         std::thread::sleep(std::time::Duration::from_millis(20));
-        let (_, video) = reserve(&dir, Kind::Video).unwrap();
+        let (_, video) = reserve_at(&dir, Kind::Video, "").unwrap();
         assert_eq!(names(), ["video1.mp4", "image2.png", "image1.png"]);
         assert_eq!(video_path(&dir, "video1.mp4").unwrap(), video);
         assert!(video_path(&dir, "image1.png").is_err());
@@ -537,7 +595,9 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("snipix-text-{}", std::process::id()));
         let text = "Å\tb\n\t2";
         let path = save_text(&dir, None, text).unwrap();
-        assert_eq!(path, dir.join("text1.txt"));
+        assert!(path.to_str().unwrap().contains("text1 20"));
+        fs::rename(&path, dir.join("text1.txt")).unwrap();
+        let path = dir.join("text1.txt");
         assert_eq!(fs::read(&path).unwrap(), "\u{feff}Å\tb\r\n\t2".as_bytes());
         assert_eq!(read_text(&dir, "text1.txt").unwrap(), text);
         save_text(&dir, Some("text1.txt"), "new").unwrap();
@@ -552,7 +612,7 @@ mod tests {
     fn a_renamed_capture_stays_a_capture() {
         let dir = std::env::temp_dir().join(format!("snipix-rename-{}", std::process::id()));
         for _ in 0..2 {
-            save_numbered(&sample(), &dir).unwrap();
+            save_plain(&dir).unwrap();
         }
         fs::write(dir.join("holiday.png"), "mine").unwrap();
         let created = list_captures(&dir).unwrap()[1].created;
@@ -573,10 +633,7 @@ mod tests {
         rename(&dir, "Login.png", "login").unwrap();
         assert!(listed().iter().any(|(n, _)| n == "login.png"));
         rename(&dir, "login.png", "image7").unwrap();
-        assert_eq!(
-            save_numbered(&sample(), &dir).unwrap(),
-            dir.join("image8.png")
-        );
+        assert_eq!(save_plain(&dir).unwrap(), dir.join("image8.png"));
 
         assert!(rename(&dir, "image7.png", "holiday").is_err());
         assert_eq!(fs::read(dir.join("holiday.png")).unwrap(), b"mine");

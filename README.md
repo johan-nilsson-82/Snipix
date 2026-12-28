@@ -1,7 +1,7 @@
 # Snipix
 
 Local-first screenshot and annotation tool built with Tauri 2, React and TypeScript.
-Press a shortcut, then click a window or a part of it, or drag over any region: it is copied to the clipboard, saved at once as `image1.png`, `image2.png`… and opens in the editor. No account, no network, no telemetry.
+Press a shortcut, then click a window or a part of it, or drag over any region: it is copied to the clipboard, saved at once under a name like `image12 2026-12-28 22.30.05.png` and opens in the editor. No account, no network, no telemetry.
 
 **Status:** MVP, tested on Windows 11. The macOS version has only been tried briefly, and the Linux version never.
 See [docs/PROGRESS.md](docs/PROGRESS.md) for what has been tested.
@@ -37,7 +37,7 @@ The highlighter is a freehand marker (hold Shift for a straight line) or a box; 
 saved right away, so its file still shows everything until you save again.
 
 **Copy text** reads the text you drag over, puts it on the clipboard and saves it in the gallery as
-`text1.txt`, `text2.txt`… Tables open as a sheet with columns that you can correct, and paste into Excel
+`text1`, `text2`… with the date and time. Tables open as a sheet with columns that you can correct, and paste into Excel
 as cells. Other text keeps its paragraphs and indents. Check numbers: a sign can be read wrong or missed. Choose the language at the top;
 more can be added in the Windows language settings. Windows only.
 
@@ -57,7 +57,7 @@ file itself gets that name. Whatever you insert or draw outside the
 picture enlarges it, and the empty area is transparent.
 Annotations become part of the picture when saved, so a reopened file cannot undo them.
 
-Videos are saved as `video1.mp4`, `video2.mp4`… next to the screenshots, 30 pictures a second, without sound.
+Videos are saved next to the screenshots as `video1`, `video2`… with the date and time, 30 pictures a second, without sound.
 The red frame and the bar are not in the video. A recording covers a fixed area of the screen: it does
 not follow a window that is moved, and it shows whatever covers that area.
 

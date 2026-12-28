@@ -1,10 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { fromText, type Grid, isTable } from "../core/layout";
+import { shortTitle } from "../core/names";
 import { api, type SavedCapture } from "../platform/api";
 import { paint } from "../platform/images";
 
-/** File name without its extension. */
-export const captureTitle = (capture: SavedCapture) => capture.name.replace(/\.[^.]+$/, "");
+/** Its name for display, without extension and date. */
+export const captureTitle = (capture: SavedCapture) => shortTitle(capture.name);
+
+/** When it was taken, where the year is clear or does not matter. */
+export const dayFormat = new Intl.DateTimeFormat(undefined, {
+  day: "numeric",
+  month: "short",
+  hour: "numeric",
+  minute: "numeric",
+});
 
 /** One thumbnail at a time: each briefly needs the whole screenshot in memory. */
 let queue: Promise<unknown> = Promise.resolve();

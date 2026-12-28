@@ -5,15 +5,9 @@ import { DeleteButton } from "./DeleteButton";
 import { Dialog } from "./Dialog";
 import { Icon } from "./Icon";
 import { RenameButton } from "./RenameDialog";
-import { captureTitle, Thumbnail } from "./Thumbnail";
+import { captureTitle, dayFormat, Thumbnail } from "./Thumbnail";
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
-const dayFormat = new Intl.DateTimeFormat(undefined, {
-  day: "numeric",
-  month: "short",
-  hour: "numeric",
-  minute: "numeric",
-});
 
 const LEVEL_NAMES: Record<Level, string> = { years: "Years", months: "Months", days: "Days" };
 /** How far the wheel has to turn for one level; a touchpad sends many small steps. */

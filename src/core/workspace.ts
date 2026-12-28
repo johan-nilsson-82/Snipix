@@ -1,3 +1,4 @@
+import { shortTitle } from "./names";
 import type { Doc } from "./types";
 
 const LIMIT = 200;
@@ -48,9 +49,6 @@ export function imagesOf(tab: Tab): Set<string> {
   return ids;
 }
 
-/** File name without folder and extension. */
-const fileTitle = (path: string) => path.replace(/^.*[\\/]/, "").replace(/\.png$/i, "");
-
 const mapTab = (state: Workspace, id: string | null, change: (tab: Tab) => Tab): Workspace => ({
   ...state,
   tabs: state.tabs.map((t) => (t.id === id ? change(t) : t)),
@@ -74,7 +72,7 @@ export function workspaceReducer(state: Workspace, action: WorkspaceAction): Wor
       const { id, name, doc, path = null } = action;
       const tab: Tab = {
         id,
-        name: path ? fileTitle(path) : name,
+        name: path ? shortTitle(path) : name,
         path,
         doc,
         past: [],
@@ -123,14 +121,14 @@ export function workspaceReducer(state: Workspace, action: WorkspaceAction): Wor
       return {
         ...state,
         tabs: state.tabs.map((t) =>
-          t.path === action.from ? { ...t, path: action.to, name: fileTitle(action.to) } : t,
+          t.path === action.from ? { ...t, path: action.to, name: shortTitle(action.to) } : t,
         ),
       };
     case "saved":
       return mapTab(state, action.id, (t) => ({
         ...t,
         saved: action.doc,
-        ...(action.path && { path: action.path, name: fileTitle(action.path) }),
+        ...(action.path && { path: action.path, name: shortTitle(action.path) }),
       }));
   }
 }

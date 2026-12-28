@@ -382,6 +382,16 @@ input[type="color"] {
   border-color: transparent;
   font-size: 12px;
 }
+.filmstrip button > span:not(.video-thumbnail) {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.filmstrip time {
+  margin-top: -4px;
+  color: var(--muted);
+  font-size: 11px;
+}
 .filmstrip canvas {
   width: 118px;
   height: 74px;
