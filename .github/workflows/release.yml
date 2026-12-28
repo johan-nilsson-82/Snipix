@@ -48,6 +48,19 @@ jobs:
       - run: cargo test --locked
         working-directory: src-tauri
       - run: bun run package ${{ matrix.args }}
+        env:
+          # Otherwise Tauri leaves out the background and the icon places on a build server.
+          TAURI_BUNDLER_DMG_IGNORE_CI: "true"
+      - name: Check that the disk image has its layout
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach -readonly -nobrowse -mountpoint "$RUNNER_TEMP/dmg" ${{ matrix.bundle }}/dmg/*.dmg
+          ls -la "$RUNNER_TEMP/dmg"
+          test -s "$RUNNER_TEMP/dmg/.DS_Store"
+          test -s "$RUNNER_TEMP/dmg/.background/dmg-background.png"
+          test -d "$RUNNER_TEMP/dmg/Snipix.app"
+          test "$(readlink "$RUNNER_TEMP/dmg/Applications")" = /Applications
+          hdiutil detach "$RUNNER_TEMP/dmg"
       - uses: actions/upload-artifact@v7
         with:
           name: snipix-${{ matrix.name }}

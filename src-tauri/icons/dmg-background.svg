@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 400" font-family="'Segoe UI', system-ui, sans-serif" text-anchor="middle">
+  <defs>
+    <linearGradient id="base" x2="0" y2="1"><stop stop-color="#1d3337"/><stop offset="1" stop-color="#171d1f"/></linearGradient>
+    <radialGradient id="glow"><stop stop-color="#5f9aa1" stop-opacity=".6"/><stop offset=".55" stop-color="#3b6e75" stop-opacity=".35"/><stop offset="1" stop-color="#2a5359" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="660" height="400" fill="url(#base)"/>
+  <circle cx="170" cy="190" r="118" fill="url(#glow)"/>
+  <circle cx="490" cy="190" r="118" fill="url(#glow)"/>
+  <text x="330" y="56" fill="#fff" font-size="25" font-weight="600">Install Snipix</text>
+  <text x="330" y="83" fill="#a9bcbe" font-size="14.500">Drag Snipix to Applications</text>
+  <path d="M281 190h98M363 175l16 15-16 15" fill="none" stroke="#ff7a45" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Finder writes the names in black on any background, so they need something light behind them. -->
+  <g fill="#c3d2d3"><rect x="107" y="256" width="126" height="27" rx="13.500"/><rect x="427" y="256" width="126" height="27" rx="13.500"/></g>
+</svg>

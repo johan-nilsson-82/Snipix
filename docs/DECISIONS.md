@@ -52,3 +52,6 @@
    game shortcut opens no window, because that would make such a game minimize.
 17. **The same area is a capture of its own.** It remembers only where its own box was used, so an ordinary capture
    in between does not move it. It is stored with its display, apart from the settings.
+18. **The macOS disk image uses Tauri's own layout.** `dmg-background.png` is drawn from the SVG beside it at
+   1320×800 and marked as 5672 pixels per meter (144 DPI), so that Finder shows it at 660×400. The window is 428
+   high because that includes the title bar. Finder always writes the names in black, so they get light plates.

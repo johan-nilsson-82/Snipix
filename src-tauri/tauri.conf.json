@@ -41,7 +41,15 @@
       "icons/icon.ico"
     ],
     "windows": { "nsis": { "installMode": "currentUser" } },
-    "macOS": { "signingIdentity": "-" },
+    "macOS": {
+      "signingIdentity": "-",
+      "dmg": {
+        "background": "icons/dmg-background.png",
+        "windowSize": { "width": 660, "height": 428 },
+        "appPosition": { "x": 170, "y": 190 },
+        "applicationFolderPosition": { "x": 490, "y": 190 }
+      }
+    },
     "linux": { "deb": { "depends": ["libpipewire-0.3-0t64 | libpipewire-0.3-0"] } }
   }
 }

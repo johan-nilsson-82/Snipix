@@ -110,6 +110,12 @@ The user ran 0.1.0 on a Mac: it worked, except that pictures in the gallery coul
 Finder to delete, listens for the delete key of a Mac, and has a delete button on every picture. The buttons and keys
 were tested in headless Edge with a stand-in for the native side. Deleting has not been tried on a Mac again.
 
+## macOS disk image (2026-12-28)
+
+The background, sizes and positions were checked on Windows with a drawn preview and against Tauri's configuration
+schema and source. **The Finder window has not been seen on a Mac**: check the layout, the names in light and dark mode,
+scroll bars, and dragging Snipix to Applications.
+
 ## Not tested
 
 - Same area in the real program: the shortcut, the tray menu, two real displays, and the stored file.
