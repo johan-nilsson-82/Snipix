@@ -3,8 +3,19 @@
 Local-first screenshot and annotation tool built with Tauri 2, React and TypeScript.
 Press a shortcut, then click a window or a part of it, or drag over any region: it is copied to the clipboard, saved at once under a name like `image12 2026-12-28 22.30.05.png` and opens in the editor. No account, no network, no telemetry.
 
-**Status:** MVP, tested on Windows 11. The macOS version has only been tried briefly, and the Linux version never.
+**Status:** MVP, tested on Windows 11. The macOS version works on one Mac, and the Linux version has never been run.
 See [docs/PROGRESS.md](docs/PROGRESS.md) for what has been tested.
+
+## Install
+
+Download the file for your system from [Releases](https://github.com/johan-nilsson-82/Snipix/releases). The files are not
+signed by a known publisher, so Windows and macOS warn about them the first time.
+
+- **Windows:** run the `.exe`. If Windows shows a blue warning, choose **More info** and then **Run anyway**.
+- **macOS:** open the `.dmg` and drag Snipix to Applications. Open Snipix once and close the warning. Then go to
+  **System Settings > Privacy & Security**, scroll down and choose **Open Anyway**. macOS also asks for permission to
+  record the screen, which Snipix needs to take pictures.
+- **Linux:** install the `.deb`, or make the `.AppImage` executable and run it.
 
 ## Use
 
@@ -100,8 +111,5 @@ bun run package     # installer in src-tauri/target/release/bundle
 
 **Actions > Release > Run workflow** builds the same files without making a release. Ordinary pushes only run the
 checks, on Windows and Linux, because macOS runners use up the allowance of a private repository fastest.
-
-The files are not signed by a known publisher, so Windows and macOS warn about them. On macOS, open Snipix once and
-then allow it under System Settings > Privacy & Security.
 
 Licensed under [Apache 2.0](LICENSE). The name still needs a conflict review before any public release.

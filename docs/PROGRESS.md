@@ -4,7 +4,7 @@ Milestones refer to the [implementation plan](https://github.com/johan-nilsson-8
 
 | Milestone | State |
 | --- | --- |
-| M0 Feasibility | Windows 11 done. **macOS and Ubuntu GNOME Wayland not started, so the release gate is not met** |
+| M0 Feasibility | Windows 11 done. macOS works on one Mac. **Ubuntu GNOME Wayland not started, so the release gate is not met** |
 | M1 Foundation | Done on Windows. Checks run on GitHub for Windows and Linux |
 | M2 Capture | Done on Windows |
 | M3 Editor | Done on Windows |
@@ -157,6 +157,11 @@ The background, sizes and positions were checked on Windows with a drawn preview
 schema and source. **The Finder window has not been seen on a Mac**: check the layout, the names in light and dark mode,
 scroll bars, and dragging Snipix to Applications.
 
+## Version 0.1.0 on a Mac (2026-12-28)
+
+The user installed the disk image built by GitHub on a Mac and reported that Snipix works well there. Installing took some
+extra steps because of the security warning. Which features were tried was not recorded one by one.
+
 ## Not tested
 
 - Same area in the real program: the shortcut, the tray menu, two real displays, and the stored file.
@@ -168,7 +173,7 @@ scroll bars, and dragging Snipix to Applications.
 - Deleting from a drive without a Recycle Bin, where Windows should ask first.
 - Copying text from photos, handwriting, or tables in real programs. Pasting the copied columns into Excel.
 - Clicking through the installer's windows, SmartScreen warnings, and a machine without WebView2.
-- Linux: built by GitHub, never run. macOS: only the user's short try of an early build.
+- Linux: built by GitHub, never run. macOS: used on one Mac only, without a list of what was tried.
 - Displays left of or above the primary one (only unit tested), and changing displays mid-capture.
 - Tray menu clicks, the quit warning, capture delay, and the crop tool in the running app.
 - Choosing the folder and Save as through their Windows dialogs, and recording Print Screen as shortcut.
