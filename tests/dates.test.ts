@@ -31,7 +31,8 @@ test("titles name today and yesterday, also around a clock change", () => {
   expect(title(2026, 12, 29)).toBe("Tuesday, December 29, 2026");
   expect(title(2026, 12, 1, "months")).toBe("December 2026");
   expect(title(2026, 1, 1, "years")).toBe("2026");
-  expect(dateTitle(new Date(2026, 11, 28), "days", now, "sv")).toBe("I dag");
+  // Written "Idag" on a Mac.
+  expect(dateTitle(new Date(2026, 11, 28), "days", now, "sv")).toMatch(/^I ?dag$/);
   for (const [y, m, d] of [
     [2026, 3, 29],
     [2026, 10, 25],
