@@ -533,7 +533,7 @@ dialog.gallery h2 {
   color: #fff;
   background: #c9302c;
 }
-.tile > .tile-rename {
+.tile > :is(.tile-rename, .tile-folder) {
   position: absolute;
   top: 10px;
   right: 40px;
@@ -546,10 +546,13 @@ dialog.gallery h2 {
   background: #12353a;
   opacity: 0;
 }
-.tile:is(:hover, :focus-within) > .tile-rename {
+.tile > .tile-folder {
+  right: 70px;
+}
+.tile:is(:hover, :focus-within) > :is(.tile-rename, .tile-folder) {
   opacity: 1;
 }
-.years .tile > .tile-rename {
+.years .tile > :is(.tile-rename, .tile-folder) {
   display: none;
 }
 .rename-dialog input {
@@ -559,10 +562,13 @@ dialog.gallery h2 {
   margin: 8px 0 0;
   color: var(--danger);
 }
+.tile > :is(.tile-rename, .tile-folder):hover:enabled {
+  background: #1f5a63;
+}
 .tile > .tile-delete:hover:enabled {
   background: #a3201d;
 }
-.tile:has(input:checked) button:not(.tile-delete) {
+.tile:has(input:checked) > button:first-child {
   border-color: var(--accent);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
@@ -632,12 +638,15 @@ dialog.text-dialog.wide {
 .filmstrip .tile {
   flex: none;
 }
-.filmstrip .tile > .tile-rename {
+.filmstrip .tile > :is(.tile-rename, .tile-folder) {
   top: 2px;
   right: 26px;
   width: 20px;
   height: 20px;
   padding: 3px;
+}
+.filmstrip .tile > .tile-folder {
+  right: 50px;
 }
 .filmstrip .tile > .tile-delete {
   top: 2px;

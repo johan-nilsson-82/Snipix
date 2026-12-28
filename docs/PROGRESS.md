@@ -145,6 +145,12 @@ Unit tested on Windows with real files, together with captures from before. The 
 The installed program made such files on Windows. How full names look in the tab, strip and gallery was checked in
 headless Edge. Not seen on a Mac or on Linux.
 
+## Show in folder for pictures (2026-12-28)
+
+The button was tested in headless Edge with a stand-in for the native side. On a Mac and on Linux the existing button for
+videos and texts did nothing; it now runs `open -R` or `xdg-open`. That is only type-checked for the Mac, and not tried on
+either.
+
 ## macOS disk image (2026-12-28)
 
 The background, sizes and positions were checked on Windows with a drawn preview and against Tauri's configuration

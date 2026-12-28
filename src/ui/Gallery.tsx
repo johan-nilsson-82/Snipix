@@ -4,7 +4,7 @@ import type { SavedCapture } from "../platform/api";
 import { DeleteButton } from "./DeleteButton";
 import { Dialog } from "./Dialog";
 import { Icon } from "./Icon";
-import { RenameButton } from "./RenameDialog";
+import { FolderButton, RenameButton } from "./RenameDialog";
 import { CaptureName, captureTitle, dayFormat, Thumbnail } from "./Thumbnail";
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
@@ -26,9 +26,11 @@ export function Gallery(props: {
   /** Resolves to a message about what happened. */
   onDelete: (captures: SavedCapture[], forGood: boolean) => Promise<string>;
   onRename: (capture: SavedCapture) => void;
+  /** Resolves to what went wrong, if anything. */
+  onShow: (capture: SavedCapture) => Promise<string>;
   onClose: () => void;
 }) {
-  const { captures, activePath, onOpen, onDelete, onRename, onClose } = props;
+  const { captures, activePath, onOpen, onDelete, onRename, onShow, onClose } = props;
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -229,6 +231,10 @@ export function Gallery(props: {
                     onChange={(e) =>
                       tick(capture, e.target.checked, (e.nativeEvent as MouseEvent).shiftKey)
                     }
+                  />
+                  <FolderButton
+                    capture={capture}
+                    onShow={async () => setMessage(await onShow(capture))}
                   />
                   <RenameButton capture={capture} onRename={() => onRename(capture)} />
                   <DeleteButton

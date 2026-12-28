@@ -46,6 +46,7 @@ const GALLERY: Entry[] = [
   ["Ctrl+A", "Tick all"],
   ["Delete", "Move the ticked ones to the Recycle Bin or Trash"],
   ["F2 or right-click", "Rename a picture, also in the strip and the editor"],
+  ["Folder button", "Show the file in its folder, also in the strip"],
   ["Shift+red button", "Delete a picture for good, also in the strip below"],
 ];
 

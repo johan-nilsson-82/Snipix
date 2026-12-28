@@ -226,20 +226,36 @@ pub async fn copy_file(app: AppHandle, name: String) -> AppResult<()> {
     app.state::<AppState>().clipboard.write_files(&files)
 }
 
+/// Opens the file manager, with the file selected where the system can do that.
 #[tauri::command]
 pub async fn show_in_folder(app: AppHandle, name: String) -> AppResult<()> {
     let files = output::capture_paths(&save_folder(&app)?, &[name])?;
-    #[cfg(windows)]
     for file in files {
-        use std::os::windows::process::CommandExt;
-        let path = file.to_string_lossy().replace('/', "\\");
-        std::process::Command::new("explorer.exe")
-            .raw_arg(format!("/select,\"{path}\""))
+        #[cfg(windows)]
+        let mut command = {
+            use std::os::windows::process::CommandExt;
+            let path = file.to_string_lossy().replace('/', "\\");
+            let mut command = std::process::Command::new("explorer.exe");
+            command.raw_arg(format!("/select,\"{path}\""));
+            command
+        };
+        #[cfg(target_os = "macos")]
+        let mut command = {
+            let mut command = std::process::Command::new("/usr/bin/open");
+            command.arg("-R").arg(&file);
+            command
+        };
+        #[cfg(target_os = "linux")]
+        let mut command = {
+            let mut command = std::process::Command::new("xdg-open");
+            command.args(file.parent());
+            command
+        };
+        let mut child = command
             .spawn()
             .map_err(|e| AppError::File(format!("The folder could not be opened: {e}")))?;
+        std::thread::spawn(move || child.wait());
     }
-    #[cfg(not(windows))]
-    drop(files);
     Ok(())
 }
 

@@ -3,7 +3,7 @@ import { stampOf } from "../core/names";
 import type { SavedCapture } from "../platform/api";
 import { DeleteButton } from "./DeleteButton";
 import { Icon } from "./Icon";
-import { RenameButton } from "./RenameDialog";
+import { FolderButton, RenameButton } from "./RenameDialog";
 import { CaptureName, captureTitle, dayFormat, Thumbnail } from "./Thumbnail";
 
 /** Drag type carrying a capture's file name from the strip to the editor. */
@@ -26,9 +26,11 @@ export function Filmstrip(props: {
   onOpen: (capture: SavedCapture) => void;
   onDelete: (capture: SavedCapture, forGood: boolean) => void;
   onRename: (capture: SavedCapture) => void;
+  onShow: (capture: SavedCapture) => void;
   onGallery: () => void;
 }) {
-  const { captures, activePath, unsavedPaths, onOpen, onDelete, onRename, onGallery } = props;
+  const { captures, activePath, unsavedPaths, onOpen, onDelete, onRename, onShow, onGallery } =
+    props;
   const list = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!activePath) return;
@@ -85,6 +87,7 @@ export function Filmstrip(props: {
               </span>
               {!stampOf(captureTitle(capture)) && <time>{dayFormat.format(capture.created)}</time>}
             </button>
+            <FolderButton capture={capture} onShow={() => onShow(capture)} />
             <RenameButton capture={capture} onRename={() => onRename(capture)} />
             <DeleteButton capture={capture} onDelete={(forGood) => onDelete(capture, forGood)} />
           </div>

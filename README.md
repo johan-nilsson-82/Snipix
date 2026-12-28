@@ -53,7 +53,7 @@ saved picture by the day it was taken. `Ctrl`+wheel or the buttons at the top sh
 month or year to go into it. The red trash can on a picture, also in the strip, moves it to the Recycle Bin (Trash on a Mac). While you hold
 `Shift` it is a ✕, which deletes the file for good. For several, tick them
 (`Shift` for a range, `Ctrl+A` for all) and press **Delete**. Rename a picture with the pencil on it, a right-click or `F2`; the
-file itself gets that name. Whatever you insert or draw outside the
+file itself gets that name. The folder button shows the file in its folder. Whatever you insert or draw outside the
 picture enlarges it, and the empty area is transparent.
 Annotations become part of the picture when saved, so a reopened file cannot undo them.
 

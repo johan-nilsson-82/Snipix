@@ -328,6 +328,15 @@ export function App() {
     }
   };
 
+  const showInFolder = async (capture: SavedCapture) => {
+    try {
+      await api.showInFolder(capture.name);
+      return "";
+    } catch (e) {
+      return errorMessage(e);
+    }
+  };
+
   const renameCapture = async (capture: SavedCapture, title: string) => {
     const to = await api.renameCapture(capture.name, title);
     dispatch({ type: "renamed", from: capture.path, to });
@@ -669,6 +678,10 @@ export function App() {
         onOpen={openCapture}
         onDelete={async (capture, forGood) => setNotice(await deleteCaptures([capture], forGood))}
         onRename={setRenaming}
+        onShow={async (capture) => {
+          const problem = await showInFolder(capture);
+          if (problem) setNotice({ text: problem, error: true });
+        }}
         onGallery={openGallery}
       />
 
@@ -682,6 +695,7 @@ export function App() {
           }}
           onDelete={async (targets, forGood) => (await deleteCaptures(targets, forGood)).text}
           onRename={setRenaming}
+          onShow={showInFolder}
           onClose={() => setShowGallery(false)}
         />
       )}

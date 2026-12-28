@@ -76,3 +76,18 @@ export function RenameButton(props: { capture: SavedCapture; onRename: () => voi
     </button>
   );
 }
+
+/** The folder on a thumbnail. */
+export function FolderButton(props: { capture: SavedCapture; onShow: () => void }) {
+  return (
+    <button
+      type="button"
+      className="tile-folder"
+      aria-label={`Show ${captureTitle(props.capture)} in its folder`}
+      title="Show in folder"
+      onClick={props.onShow}
+    >
+      <Icon name="folder" />
+    </button>
+  );
+}
