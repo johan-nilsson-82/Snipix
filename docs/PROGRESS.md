@@ -11,7 +11,7 @@ Milestones refer to the [implementation plan](https://github.com/johan-nilsson-8
 | M4 Releases | The Windows installer installs, upgrades and uninstalls. Not tried on a clean machine. A version tag builds Windows, macOS and Linux files on GitHub into a draft release. No signing |
 | M5 Extras | Window capture, gallery with deleting, hiding private parts and copying text and silent video done on Windows. No scrolling capture |
 
-The first release is 0.1.0 (2026-12-28). Higher numbers below, up to 0.7.2, are builds made during development before it.
+The first release is 0.1.0 (2026-12-28). Other numbers, here and in the commits, are builds made during development before it.
 
 ## Tested on Windows 11 (build 26300), 2026-12-27
 
@@ -104,18 +104,18 @@ box returning to the saved place. Choosing the display and its fallback are unit
 An ignored test, run by hand, saved a picture as a file and read it back from the real Windows clipboard. The whole
 way from the shortcut to the clipboard has not been run in the program.
 
-## Deleting from the gallery (0.1.1, 2026-12-28)
+## Deleting from the gallery (2026-12-28)
 
-The user ran 0.1.0 on a Mac: it worked, except that pictures in the gallery could not be deleted. 0.1.1 no longer asks
+The user ran an early build on a Mac: it worked, except that pictures in the gallery could not be deleted. Snipix no longer asks
 Finder to delete, listens for the delete key of a Mac, and has a delete button on every picture. The buttons and keys
 were tested in headless Edge with a stand-in for the native side. Deleting has not been tried on a Mac again.
 
-## Deleting from the strip, and for good (0.1.2, 2026-12-28)
+## Deleting from the strip, and for good (2026-12-28)
 
 Tested in headless Edge with a stand-in for the native side: the red cross in the strip and the gallery, with and without
-Shift, and double clicks. Since 0.1.3 the button is a trash can that becomes a cross while Shift is held. Deleting files for good is unit tested. Not clicked in the real program.
+Shift, and double clicks. The button is now a trash can that becomes a cross while Shift is held. Deleting files for good is unit tested. Not clicked in the real program.
 
-## Only in the menu bar on a Mac (0.1.4, 2026-12-28)
+## Only in the menu bar on a Mac (2026-12-28)
 
 The Dock icon is there only while the window is open. **Type-checked, not run on a Mac**: check closing and opening the
 window, starting at login, opening Snipix again from Applications, and a capture while the window is closed.
@@ -137,7 +137,7 @@ scroll bars, and dragging Snipix to Applications.
 - Deleting from a drive without a Recycle Bin, where Windows should ask first.
 - Copying text from photos, handwriting, or tables in real programs. Pasting the copied columns into Excel.
 - Clicking through the installer's windows, SmartScreen warnings, and a machine without WebView2.
-- Linux: built by GitHub, never run. macOS: only the user's short try of 0.1.0.
+- Linux: built by GitHub, never run. macOS: only the user's short try of an early build.
 - Displays left of or above the primary one (only unit tested), and changing displays mid-capture.
 - Tray menu clicks, the quit warning, capture delay, and the crop tool in the running app.
 - Choosing the folder and Save as through their Windows dialogs, and recording Print Screen as shortcut.
