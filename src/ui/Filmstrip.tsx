@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import type { SavedCapture } from "../platform/api";
 import { DeleteButton } from "./DeleteButton";
 import { Icon } from "./Icon";
+import { RenameButton } from "./RenameDialog";
 import { captureTitle, Thumbnail } from "./Thumbnail";
 
 /** Drag type carrying a capture's file name from the strip to the editor. */
@@ -23,9 +24,10 @@ export function Filmstrip(props: {
   unsavedPaths: Set<string | null>;
   onOpen: (capture: SavedCapture) => void;
   onDelete: (capture: SavedCapture, forGood: boolean) => void;
+  onRename: (capture: SavedCapture) => void;
   onGallery: () => void;
 }) {
-  const { captures, activePath, unsavedPaths, onOpen, onDelete, onGallery } = props;
+  const { captures, activePath, unsavedPaths, onOpen, onDelete, onRename, onGallery } = props;
   const list = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!activePath) return;
@@ -55,7 +57,15 @@ export function Filmstrip(props: {
         }}
       >
         {captures.slice(0, LIMIT).map((capture) => (
-          <div key={capture.path} className="tile">
+          // biome-ignore lint/a11y/noStaticElementInteractions: the buttons inside do the same
+          <div
+            key={capture.path}
+            className="tile"
+            onContextMenu={(e) => {
+              e.preventDefault();
+              onRename(capture);
+            }}
+          >
             <button
               type="button"
               title={`${capture.path}\n${HINTS[capture.kind]}`}
@@ -73,6 +83,7 @@ export function Filmstrip(props: {
                 {unsavedPaths.has(capture.path) && " •"}
               </span>
             </button>
+            <RenameButton capture={capture} onRename={() => onRename(capture)} />
             <DeleteButton capture={capture} onDelete={(forGood) => onDelete(capture, forGood)} />
           </div>
         ))}

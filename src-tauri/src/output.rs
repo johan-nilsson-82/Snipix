@@ -4,6 +4,7 @@
 use std::borrow::Cow;
 use std::{
     cmp::Reverse,
+    collections::BTreeSet,
     fs::{self, DirEntry, File},
     io::{Cursor, ErrorKind, Write},
     path::{Path, PathBuf},
@@ -17,7 +18,10 @@ use arboard::ImageData;
 use image::{DynamicImage, ImageFormat, RgbaImage};
 use serde::Serialize;
 
-use crate::error::{AppError, AppResult};
+use crate::{
+    error::{AppError, AppResult},
+    names,
+};
 
 /// Kept alive for the whole session: on Linux the clipboard contents vanish
 /// when their owner is dropped.
@@ -131,16 +135,25 @@ impl Kind {
         }
     }
 
+    fn of(extension: &str) -> Option<Kind> {
+        match extension.to_lowercase().as_str() {
+            "png" => Some(Kind::Image),
+            "mp4" => Some(Kind::Video),
+            "txt" => Some(Kind::Text),
+            _ => None,
+        }
+    }
+
     /// Kind and number for a name like `image12.png`; `None` for any other name.
     fn parse(name: &str) -> Option<(Kind, u32)> {
         let name = name.to_lowercase();
         let (name, extension) = name.rsplit_once('.')?;
-        let (kind, number) = match extension {
-            "png" => (Kind::Image, name.strip_prefix("image")?),
-            "mp4" => (Kind::Video, name.strip_prefix("video")?),
-            "txt" => (Kind::Text, name.strip_prefix("text")?),
-            _ => return None,
-        };
+        let kind = Kind::of(extension)?;
+        let number = name.strip_prefix(match kind {
+            Kind::Image => "image",
+            Kind::Video => "video",
+            Kind::Text => "text",
+        })?;
         Some((kind, number.parse().ok()?))
     }
 }
@@ -216,6 +229,14 @@ pub fn read_text(folder: &Path, name: &str) -> AppResult<String> {
     Ok(text.trim_start_matches('\u{feff}').replace("\r\n", "\n"))
 }
 
+/// Like `Kind::parse`, but also knows the names the user gave. Those have number 0.
+fn recognize(name: &str, given: &BTreeSet<String>) -> Option<(Kind, u32)> {
+    Kind::parse(name).or_else(|| {
+        let (_, extension) = name.rsplit_once('.')?;
+        given.contains(name).then_some((Kind::of(extension)?, 0))
+    })
+}
+
 fn next_number(folder: &Path, kind: Kind) -> std::io::Result<u64> {
     let highest = numbered_files(folder)?
         .filter(|(k, _, _)| *k == kind)
@@ -225,8 +246,9 @@ fn next_number(folder: &Path, kind: Kind) -> std::io::Result<u64> {
 }
 
 fn numbered_files(folder: &Path) -> std::io::Result<impl Iterator<Item = (Kind, u32, DirEntry)>> {
-    Ok(fs::read_dir(folder)?.flatten().filter_map(|entry| {
-        let (kind, number) = Kind::parse(entry.file_name().to_str()?)?;
+    let given = names::load(folder);
+    Ok(fs::read_dir(folder)?.flatten().filter_map(move |entry| {
+        let (kind, number) = recognize(entry.file_name().to_str()?, &given)?;
         Some((kind, number, entry))
     }))
 }
@@ -278,9 +300,9 @@ fn millis(time: std::io::Result<SystemTime>) -> u64 {
         .map_or(0, |d| d.as_millis() as u64)
 }
 
-/// Only names that Snipix gives, directly in `folder`, are allowed.
+/// Only names that Snipix or the user gave to a capture, directly in `folder`, are allowed.
 fn capture_path(folder: &Path, name: &str, only: Option<Kind>) -> AppResult<PathBuf> {
-    match Kind::parse(name) {
+    match recognize(name, &names::load(folder)) {
         Some((kind, _)) if only.is_none_or(|k| k == kind) => Ok(folder.join(name)),
         _ => Err(AppError::Invalid(format!(
             "{name} is not a Snipix capture."
@@ -299,6 +321,39 @@ pub fn capture_paths(folder: &Path, names: &[String]) -> AppResult<Vec<PathBuf>>
         .map(|n| capture_path(folder, n, None))
         .collect();
     Ok(paths?.into_iter().filter(|p| p.exists()).collect())
+}
+
+/// Give a capture another name. The extension stays, and no other file is replaced.
+pub fn rename(folder: &Path, name: &str, title: &str) -> AppResult<PathBuf> {
+    let from = capture_path(folder, name, None)?;
+    let (_, extension) = name.rsplit_once('.').unwrap_or_default();
+    let title = title.trim();
+    // The extension may have been typed too.
+    let title = match title.rsplit_once('.') {
+        Some((start, end)) if end.eq_ignore_ascii_case(extension) => start.trim_end(),
+        _ => title,
+    };
+    names::check(title)?;
+    let new_name = format!("{title}.{extension}");
+    let to = folder.join(&new_name);
+    if to == from {
+        return Ok(from);
+    }
+    // Where case does not matter, a name that only differs in that is the same file.
+    let same_file =
+        cfg!(not(target_os = "linux")) && new_name.to_lowercase() == name.to_lowercase();
+    if to.exists() && !same_file {
+        return Err(AppError::Invalid(format!(
+            "There is already a file named {new_name}."
+        )));
+    }
+    if Kind::parse(&new_name).is_none() {
+        // First, so that the file cannot get lost from the gallery halfway.
+        names::add(folder, &new_name).map_err(|e| file_error(folder, e))?;
+    }
+    fs::rename(&from, &to)
+        .map_err(|e| AppError::File(format!("{name} could not be renamed: {e}")))?;
+    Ok(to)
 }
 
 /// Load a capture by file name.
@@ -490,6 +545,55 @@ mod tests {
         assert!(save_text(&dir, Some("../text1.txt"), "x").is_err());
         assert!(save_text(&dir, Some("image1.png"), "x").is_err());
         assert_eq!(list_captures(&dir).unwrap()[0].kind, Kind::Text);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_renamed_capture_stays_a_capture() {
+        let dir = std::env::temp_dir().join(format!("snipix-rename-{}", std::process::id()));
+        for _ in 0..2 {
+            save_numbered(&sample(), &dir).unwrap();
+        }
+        fs::write(dir.join("holiday.png"), "mine").unwrap();
+        let created = list_captures(&dir).unwrap()[1].created;
+        let path = rename(&dir, "image1.png", " Fel vid inloggning v1.2 å.PNG ").unwrap();
+        let name = "Fel vid inloggning v1.2 å.png";
+        assert_eq!(path, dir.join(name));
+        assert!(!dir.join("image1.png").exists());
+        let listed = || -> Vec<_> {
+            let captures = list_captures(&dir).unwrap();
+            captures.into_iter().map(|c| (c.name, c.created)).collect()
+        };
+        assert_eq!(listed().len(), 2);
+        assert!(listed().contains(&(name.to_owned(), created)));
+        assert_eq!(read_capture(&dir, name).unwrap().0, sample());
+
+        // Twice, only in case, and back to a numbered name.
+        rename(&dir, name, "Login").unwrap();
+        rename(&dir, "Login.png", "login").unwrap();
+        assert!(listed().iter().any(|(n, _)| n == "login.png"));
+        rename(&dir, "login.png", "image7").unwrap();
+        assert_eq!(
+            save_numbered(&sample(), &dir).unwrap(),
+            dir.join("image8.png")
+        );
+
+        assert!(rename(&dir, "image7.png", "holiday").is_err());
+        assert_eq!(fs::read(dir.join("holiday.png")).unwrap(), b"mine");
+        assert!(rename(&dir, "holiday.png", "x").is_err());
+        for bad in [
+            "", " ", ".png", "../x", "a/b", "a\\b", "a:b", "nul", "COM1.x", ".x", "x.",
+        ] {
+            assert!(rename(&dir, "image7.png", bad).is_err(), "{bad}");
+        }
+        assert!(rename(&dir, "image7.png", &"x".repeat(101)).is_err());
+        fs::write(
+            dir.join(".snipix.json"),
+            r#"["../holiday.png", "holiday.png"]"#,
+        )
+        .unwrap();
+        assert!(read_capture(&dir, "../holiday.png").is_err());
+        assert!(capture_paths(&dir, &["holiday.png".into()]).is_ok());
         fs::remove_dir_all(&dir).unwrap();
     }
 

@@ -56,3 +56,6 @@
 18. **The macOS disk image uses Tauri's own layout.** `dmg-background.png` is drawn from the SVG beside it at
    1320×800 and marked as 5672 pixels per meter (144 DPI), so that Finder shows it at 660×400. The window is 428
    high because that includes the title bar. Finder always writes the names in black, so they get light plates.
+19. **Renaming renames the file.** Only files with a numbered name, or a name from the hidden list `.snipix.json` in the
+   same folder, count as captures. So other files in a chosen folder are never shown or deleted. A file renamed in
+   another program is no longer shown.

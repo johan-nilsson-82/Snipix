@@ -16,6 +16,7 @@ const PATHS = {
   help: "M8.500 9a3.500 3.500 0 115 3.200c-1 .5-1.500 1.200-1.500 2.300M12 18.500v.5",
   gallery: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   close: "M6 6l12 12M18 6L6 18",
+  rename: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4",
   delete: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
   front: "M4 4h11v11H4zM19 9v10H9",
   back: "M9 9h11v11H9zM15 5H5v10",

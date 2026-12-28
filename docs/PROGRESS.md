@@ -133,6 +133,12 @@ could not be reproduced there. The user confirmed that the keys work now. The pr
 Dates and grouping are unit tested. Zooming with Ctrl+wheel and the buttons, keeping the place, and clicking a month or
 year were tested in headless Edge with 150 made-up pictures. Not seen in the real program or on a Mac.
 
+## Renaming (2026-12-28)
+
+Unit tests rename real files on Windows: accents, only a change of case, refused names, a name that is taken, and
+files of other programs. The pencil, right-click and F2 were tested in headless Edge with a stand-in for the native
+side. Not seen in the real program or on a Mac.
+
 ## macOS disk image (2026-12-28)
 
 The background, sizes and positions were checked on Windows with a drawn preview and against Tauri's configuration

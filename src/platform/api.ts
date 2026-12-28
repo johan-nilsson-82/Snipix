@@ -85,6 +85,8 @@ export const api = {
   /** Moves them to the Recycle Bin unless it is for good; list the captures afterwards to see what is gone. */
   deleteCaptures: (names: string[], forGood: boolean) =>
     invoke("delete_captures", { names, forGood }),
+  /** The new name has no extension. Returns the new path. */
+  renameCapture: (name: string, title: string) => invoke<string>("rename_capture", { name, title }),
   /** Best guess first; empty where text cannot be read. */
   textLanguages: () => invoke<TextLanguage[]>("text_languages"),
   /** Every word with its place, once for each time the picture was read. */

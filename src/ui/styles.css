@@ -513,6 +513,32 @@ dialog.gallery h2 {
   color: #fff;
   background: #c9302c;
 }
+.tile > .tile-rename {
+  position: absolute;
+  top: 10px;
+  right: 40px;
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  background: #12353a;
+  opacity: 0;
+}
+.tile:is(:hover, :focus-within) > .tile-rename {
+  opacity: 1;
+}
+.years .tile > .tile-rename {
+  display: none;
+}
+.rename-dialog input {
+  width: min(420px, 80vw);
+}
+.rename-dialog .problem {
+  margin: 8px 0 0;
+  color: var(--danger);
+}
 .tile > .tile-delete:hover:enabled {
   background: #a3201d;
 }
@@ -585,6 +611,13 @@ dialog.text-dialog.wide {
 }
 .filmstrip .tile {
   flex: none;
+}
+.filmstrip .tile > .tile-rename {
+  top: 2px;
+  right: 26px;
+  width: 20px;
+  height: 20px;
+  padding: 3px;
 }
 .filmstrip .tile > .tile-delete {
   top: 2px;

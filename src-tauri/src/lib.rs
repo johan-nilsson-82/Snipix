@@ -4,6 +4,7 @@ mod capture;
 mod clipboard_windows;
 mod commands;
 mod error;
+mod names;
 mod ocr;
 mod output;
 mod recorder;
@@ -113,6 +114,7 @@ pub fn run() {
             commands::recording_time,
             commands::stop_recording,
             commands::delete_captures,
+            commands::rename_capture,
             commands::text_languages,
             commands::read_text,
             commands::save_text,

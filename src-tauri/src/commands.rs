@@ -279,6 +279,12 @@ pub async fn delete_captures(
     .map_err(|e| AppError::File(format!("The files could not be deleted: {e}")))
 }
 
+/// Gives a capture another name, without extension, and returns its new path.
+#[tauri::command]
+pub async fn rename_capture(app: AppHandle, name: String, title: String) -> AppResult<PathBuf> {
+    output::rename(&save_folder(&app)?, &name, &title)
+}
+
 /// Languages text can be read in; empty where that is not possible.
 #[tauri::command]
 pub async fn text_languages() -> AppResult<Vec<ocr::Language>> {

@@ -32,6 +32,7 @@ import { Gallery } from "./Gallery";
 import { HelpDialog } from "./HelpDialog";
 import { Icon } from "./Icon";
 import { Properties } from "./Properties";
+import { RenameDialog } from "./RenameDialog";
 import { SettingsDialog } from "./SettingsDialog";
 import { displayShortcut } from "./shortcut";
 import { TextDialog } from "./TextDialog";
@@ -79,6 +80,7 @@ export function App() {
   const [lockAspect, setLockAspect] = useState(true);
   const [captures, setCaptures] = useState<SavedCapture[]>([]);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [renaming, setRenaming] = useState<SavedCapture | null>(null);
   const [closing, setClosing] = useState<Tab | null>(null);
   const [quitting, setQuitting] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -326,6 +328,12 @@ export function App() {
     }
   };
 
+  const renameCapture = async (capture: SavedCapture, title: string) => {
+    const to = await api.renameCapture(capture.name, title);
+    dispatch({ type: "renamed", from: capture.path, to });
+    await refreshCaptures();
+  };
+
   const pickTool = (next: Tool) => {
     setTool(next);
     if (next !== "select") setSelectedId(null);
@@ -366,6 +374,10 @@ export function App() {
     if (key === "?" || key === "f1") return run(() => setShowHelp(true));
     if (key === "g" && captures.length > 0) return run(openGallery);
     if (!tab) return;
+    if (key === "f2") {
+      const capture = captures.find((c) => c.path === tab.path);
+      return run(() => capture && setRenaming(capture));
+    }
     const step = e.shiftKey ? 10 : 1;
     const arrows: Record<string, [number, number]> = {
       arrowleft: [-step, 0],
@@ -656,6 +668,7 @@ export function App() {
         unsavedPaths={new Set(workspace.tabs.filter(isUnsaved).map((t) => t.path))}
         onOpen={openCapture}
         onDelete={async (capture, forGood) => setNotice(await deleteCaptures([capture], forGood))}
+        onRename={setRenaming}
         onGallery={openGallery}
       />
 
@@ -668,7 +681,17 @@ export function App() {
             void openCapture(capture);
           }}
           onDelete={async (targets, forGood) => (await deleteCaptures(targets, forGood)).text}
+          onRename={setRenaming}
           onClose={() => setShowGallery(false)}
+        />
+      )}
+
+      {renaming && (
+        <RenameDialog
+          key={renaming.path}
+          capture={renaming}
+          onRename={(title) => renameCapture(renaming, title)}
+          onClose={() => setRenaming(null)}
         />
       )}
 

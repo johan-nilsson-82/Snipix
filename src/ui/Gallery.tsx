@@ -4,6 +4,7 @@ import type { SavedCapture } from "../platform/api";
 import { DeleteButton } from "./DeleteButton";
 import { Dialog } from "./Dialog";
 import { Icon } from "./Icon";
+import { RenameButton } from "./RenameDialog";
 import { captureTitle, Thumbnail } from "./Thumbnail";
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
@@ -30,9 +31,10 @@ export function Gallery(props: {
   onOpen: (capture: SavedCapture) => void;
   /** Resolves to a message about what happened. */
   onDelete: (captures: SavedCapture[], forGood: boolean) => Promise<string>;
+  onRename: (capture: SavedCapture) => void;
   onClose: () => void;
 }) {
-  const { captures, activePath, onOpen, onDelete, onClose } = props;
+  const { captures, activePath, onOpen, onDelete, onRename, onClose } = props;
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -167,6 +169,13 @@ export function Gallery(props: {
         tabIndex={-1}
         className={`gallery-grid ${level}`}
         onKeyDown={(e) => {
+          if (e.key === "F2") {
+            const focused = (e.target as Element).closest<HTMLElement>("[data-path]");
+            const capture =
+              captures.find((c) => c.path === focused?.dataset.path) ??
+              (chosen.length === 1 ? chosen[0] : undefined);
+            if (capture) onRename(capture);
+          }
           // The delete key of a Mac is called Backspace.
           if (e.key === "Delete" || e.key === "Backspace") void remove(chosen);
           if (e.key.toLowerCase() === "a" && (e.ctrlKey || e.metaKey)) {
@@ -194,7 +203,16 @@ export function Gallery(props: {
             </h3>
             <div className="tiles">
               {items.map((capture) => (
-                <div key={capture.path} className="tile" data-path={capture.path}>
+                // biome-ignore lint/a11y/noStaticElementInteractions: the buttons inside do the same
+                <div
+                  key={capture.path}
+                  className="tile"
+                  data-path={capture.path}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    onRename(capture);
+                  }}
+                >
                   <button
                     type="button"
                     title={capture.path}
@@ -216,6 +234,7 @@ export function Gallery(props: {
                       tick(capture, e.target.checked, (e.nativeEvent as MouseEvent).shiftKey)
                     }
                   />
+                  <RenameButton capture={capture} onRename={() => onRename(capture)} />
                   <DeleteButton
                     capture={capture}
                     disabled={busy}
