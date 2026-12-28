@@ -49,7 +49,8 @@ ring, a raised look, or keeps it flat. Right-clicking works on every annotation.
 
 The strip at the bottom shows saved screenshots, newest first; click one to open it,
 or drag it onto the open picture to insert it as a layer. **All** (or `G`) opens a gallery of every
-saved picture. The red ✕ on a picture moves it to the Recycle Bin (Trash on a Mac). For several, tick them
+saved picture. The red ✕ on a picture, also in the strip, moves it to the Recycle Bin (Trash on a Mac). Hold `Shift` while
+clicking it to delete the file for good. For several, tick them
 (`Shift` for a range, `Ctrl+A` for all) and press **Delete**. Whatever you insert or draw outside the
 picture enlarges it, and the empty area is transparent.
 Annotations become part of the picture when saved, so a reopened file cannot undo them.

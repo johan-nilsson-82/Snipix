@@ -80,8 +80,9 @@ export const api = {
   /** Milliseconds since the recording started. */
   recordingTime: () => invoke<number>("recording_time"),
   stopRecording: () => invoke("stop_recording"),
-  /** Moves them to the Recycle Bin; list the captures afterwards to see what is gone. */
-  deleteCaptures: (names: string[]) => invoke("delete_captures", { names }),
+  /** Moves them to the Recycle Bin unless it is for good; list the captures afterwards to see what is gone. */
+  deleteCaptures: (names: string[], forGood: boolean) =>
+    invoke("delete_captures", { names, forGood }),
   /** Best guess first; empty where text cannot be read. */
   textLanguages: () => invoke<TextLanguage[]>("text_languages"),
   /** Every word with its place, once for each time the picture was read. */

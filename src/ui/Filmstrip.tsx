@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { SavedCapture } from "../platform/api";
+import { DeleteButton } from "./DeleteButton";
 import { Icon } from "./Icon";
 import { captureTitle, Thumbnail } from "./Thumbnail";
 
@@ -21,9 +22,10 @@ export function Filmstrip(props: {
   activePath: string | null;
   unsavedPaths: Set<string | null>;
   onOpen: (capture: SavedCapture) => void;
+  onDelete: (capture: SavedCapture, forGood: boolean) => void;
   onGallery: () => void;
 }) {
-  const { captures, activePath, unsavedPaths, onOpen, onGallery } = props;
+  const { captures, activePath, unsavedPaths, onOpen, onDelete, onGallery } = props;
   const list = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!activePath) return;
@@ -53,24 +55,26 @@ export function Filmstrip(props: {
         }}
       >
         {captures.slice(0, LIMIT).map((capture) => (
-          <button
-            type="button"
-            key={capture.path}
-            title={`${capture.path}\n${HINTS[capture.kind]}`}
-            draggable={capture.kind === "image"}
-            onDragStart={(e) => {
-              e.dataTransfer.setData(CAPTURE_DRAG, capture.name);
-              e.dataTransfer.effectAllowed = "copy";
-            }}
-            aria-current={capture.path === activePath}
-            onClick={() => onOpen(capture)}
-          >
-            <Thumbnail capture={capture} />
-            <span>
-              {captureTitle(capture)}
-              {unsavedPaths.has(capture.path) && " •"}
-            </span>
-          </button>
+          <div key={capture.path} className="tile">
+            <button
+              type="button"
+              title={`${capture.path}\n${HINTS[capture.kind]}`}
+              draggable={capture.kind === "image"}
+              onDragStart={(e) => {
+                e.dataTransfer.setData(CAPTURE_DRAG, capture.name);
+                e.dataTransfer.effectAllowed = "copy";
+              }}
+              aria-current={capture.path === activePath}
+              onClick={() => onOpen(capture)}
+            >
+              <Thumbnail capture={capture} />
+              <span>
+                {captureTitle(capture)}
+                {unsavedPaths.has(capture.path) && " •"}
+              </span>
+            </button>
+            <DeleteButton capture={capture} onDelete={(forGood) => onDelete(capture, forGood)} />
+          </div>
         ))}
       </nav>
     </div>

@@ -110,6 +110,11 @@ The user ran 0.1.0 on a Mac: it worked, except that pictures in the gallery coul
 Finder to delete, listens for the delete key of a Mac, and has a delete button on every picture. The buttons and keys
 were tested in headless Edge with a stand-in for the native side. Deleting has not been tried on a Mac again.
 
+## Deleting from the strip, and for good (0.1.2, 2026-12-28)
+
+Tested in headless Edge with a stand-in for the native side: the red cross in the strip and the gallery, with and without
+Shift, and double clicks. Deleting files for good is unit tested. Not clicked in the real program.
+
 ## macOS disk image (2026-12-28)
 
 The background, sizes and positions were checked on Windows with a drawn preview and against Tauri's configuration

@@ -1,6 +1,15 @@
-//! Moves files to the Recycle Bin or trash.
+//! Moves files to the Recycle Bin or trash, or deletes them for good.
 
 use std::path::PathBuf;
+
+/// Tries every file, then reports the first problem.
+pub fn delete(files: &[PathBuf]) -> Result<(), String> {
+    let results: Vec<_> = files.iter().map(std::fs::remove_file).collect();
+    results
+        .into_iter()
+        .collect::<Result<(), _>>()
+        .map_err(|e| e.to_string())
+}
 
 /// A drive may have no Recycle Bin. Windows then asks before deleting for good,
 /// so afterwards some of the files can still be there.
@@ -64,11 +73,26 @@ pub fn recycle(files: &[PathBuf], _owner: isize) -> Result<(), String> {
     trash.delete_all(files).map_err(|e| e.to_string())
 }
 
-#[cfg(all(test, windows))]
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::fs;
 
+    #[test]
+    fn deleting_for_good_goes_on_after_a_problem() {
+        let dir = std::env::temp_dir().join(format!("snipix-delete-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let files = ["missing.png", "a.png", "keep.png"].map(|name| dir.join(name));
+        for file in &files[1..] {
+            fs::write(file, "Snipix test").unwrap();
+        }
+        assert!(delete(&files[..2]).is_err());
+        assert!(!files[1].exists() && files[2].exists());
+        delete(&files[2..]).unwrap();
+        fs::remove_dir(&dir).unwrap();
+    }
+
+    #[cfg(windows)]
     #[test]
     #[ignore = "leaves two small files in the Recycle Bin"]
     fn only_the_given_files_disappear() {

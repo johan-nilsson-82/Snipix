@@ -254,22 +254,29 @@ pub fn stop_recording(state: State<AppState>) {
     state.recorder.stop();
 }
 
-/// Moves captures to the Recycle Bin. The user can refuse if that is not
+/// Moves captures to the Recycle Bin, or deletes them for good. The user can refuse if the bin is not
 /// possible, so look at the folder afterwards to see what is gone.
 #[tauri::command]
 pub async fn delete_captures(
     app: AppHandle,
     window: WebviewWindow,
     names: Vec<String>,
+    for_good: bool,
 ) -> AppResult<()> {
     let files = output::capture_paths(&save_folder(&app)?, &names)?;
     #[cfg(windows)]
     let owner = window.hwnd().map_or(0, |handle| handle.0 as isize);
     #[cfg(not(windows))]
     let (owner, _) = (0, window);
-    in_background(move || recycle::recycle(&files, owner))
-        .await?
-        .map_err(|e| AppError::File(format!("The files could not be deleted: {e}")))
+    in_background(move || {
+        if for_good {
+            recycle::delete(&files)
+        } else {
+            recycle::recycle(&files, owner)
+        }
+    })
+    .await?
+    .map_err(|e| AppError::File(format!("The files could not be deleted: {e}")))
 }
 
 /// Languages text can be read in; empty where that is not possible.

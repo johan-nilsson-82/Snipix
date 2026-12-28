@@ -44,6 +44,7 @@ const GALLERY: Entry[] = [
   ["Shift+click", "Tick several in a row"],
   ["Ctrl+A", "Tick all"],
   ["Delete", "Move the ticked ones to the Recycle Bin or Trash"],
+  ["Shift+red ✕", "Delete a picture for good, also in the strip below"],
 ];
 
 export function HelpDialog(props: {

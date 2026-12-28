@@ -299,9 +299,12 @@ export function App() {
     setSelectedId(null);
   };
 
-  const deleteCaptures = async (targets: SavedCapture[]): Promise<string> => {
+  const deleteCaptures = async (targets: SavedCapture[], forGood: boolean): Promise<Notice> => {
     try {
-      await api.deleteCaptures(targets.map((c) => c.name));
+      await api.deleteCaptures(
+        targets.map((c) => c.name),
+        forGood,
+      );
       const left = await api.listCaptures();
       setCaptures(left);
       const gone = targets.filter((c) => !left.some((l) => l.path === c.path));
@@ -312,9 +315,11 @@ export function App() {
       }
       const count = gone.length === 1 ? "1 file" : `${gone.length} files`;
       const kept = targets.length - gone.length;
-      return `Deleted ${count}${kept > 0 ? `, ${kept} could not be deleted` : ""}.`;
+      const how = forGood ? " for good" : "";
+      const failed = kept > 0 ? `, ${kept} could not be deleted` : "";
+      return { text: `Deleted ${count}${how}${failed}.`, error: kept > 0 };
     } catch (e) {
-      return errorMessage(e);
+      return { text: errorMessage(e), error: true };
     }
   };
 
@@ -647,6 +652,7 @@ export function App() {
         activePath={tab?.path ?? null}
         unsavedPaths={new Set(workspace.tabs.filter(isUnsaved).map((t) => t.path))}
         onOpen={openCapture}
+        onDelete={async (capture, forGood) => setNotice(await deleteCaptures([capture], forGood))}
         onGallery={openGallery}
       />
 
@@ -658,7 +664,7 @@ export function App() {
             setShowGallery(false);
             void openCapture(capture);
           }}
-          onDelete={deleteCaptures}
+          onDelete={async (targets, forGood) => (await deleteCaptures(targets, forGood)).text}
           onClose={() => setShowGallery(false)}
         />
       )}

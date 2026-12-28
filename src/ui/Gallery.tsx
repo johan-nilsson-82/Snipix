@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import type { SavedCapture } from "../platform/api";
+import { DeleteButton } from "./DeleteButton";
 import { Dialog } from "./Dialog";
 import { Icon } from "./Icon";
 import { captureTitle, Thumbnail } from "./Thumbnail";
@@ -12,7 +13,7 @@ export function Gallery(props: {
   activePath: string | null;
   onOpen: (capture: SavedCapture) => void;
   /** Resolves to a message about what happened. */
-  onDelete: (captures: SavedCapture[]) => Promise<string>;
+  onDelete: (captures: SavedCapture[], forGood: boolean) => Promise<string>;
   onClose: () => void;
 }) {
   const { captures, activePath, onOpen, onDelete, onClose } = props;
@@ -39,10 +40,10 @@ export function Gallery(props: {
     setMessage("");
   };
 
-  const remove = async (targets: SavedCapture[]) => {
+  const remove = async (targets: SavedCapture[], forGood = false) => {
     if (busy || targets.length === 0) return;
     setBusy(true);
-    setMessage(await onDelete(targets));
+    setMessage(await onDelete(targets, forGood));
     setBusy(false);
     // The button that had the focus is gone; the shortcuts should keep working.
     grid.current?.focus();
@@ -107,16 +108,11 @@ export function Gallery(props: {
                 tick(capture, e.target.checked, (e.nativeEvent as MouseEvent).shiftKey)
               }
             />
-            <button
-              type="button"
-              className="tile-delete"
-              aria-label={`Delete ${captureTitle(capture)}`}
-              title="Delete"
+            <DeleteButton
+              capture={capture}
               disabled={busy}
-              onClick={() => remove([capture])}
-            >
-              <Icon name="close" />
-            </button>
+              onDelete={(forGood) => remove([capture], forGood)}
+            />
           </div>
         ))}
         {captures.length === 0 && <p>No pictures.</p>}
