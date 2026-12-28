@@ -487,8 +487,22 @@ fn main_window(app: &AppHandle) -> Option<WebviewWindow> {
     app.get_webview_window(MAIN)
 }
 
+/// On macOS the Dock and the menu bar show Snipix only while its window is open.
+/// Windows and Linux do this by themselves.
+pub fn show_in_dock(app: &AppHandle, visible: bool) {
+    #[cfg(target_os = "macos")]
+    let _ = app.set_activation_policy(if visible {
+        tauri::ActivationPolicy::Regular
+    } else {
+        tauri::ActivationPolicy::Accessory
+    });
+    #[cfg(not(target_os = "macos"))]
+    let _ = (app, visible);
+}
+
 pub fn show_main(app: &AppHandle) {
     if let Some(window) = main_window(app) {
+        show_in_dock(app, true);
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();

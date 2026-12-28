@@ -69,6 +69,7 @@ pub fn run() {
                 *app.state::<AppState>().startup_error.lock().unwrap() = Some(error);
             }
             build_tray(handle)?;
+            session::show_in_dock(handle, false);
             if show {
                 session::show_main(handle);
             }
@@ -79,6 +80,7 @@ pub fn run() {
             if let (MAIN, WindowEvent::CloseRequested { api, .. }) = (window.label(), event) {
                 api.prevent_close();
                 let _ = window.hide();
+                session::show_in_dock(window.app_handle(), false);
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -119,8 +121,19 @@ pub fn run() {
             commands::set_unsaved,
             commands::quit,
         ])
-        .run(tauri::generate_context!())
-        .expect("failed to start Snipix");
+        .build(tauri::generate_context!())
+        .expect("failed to start Snipix")
+        .run(|_app, _event| {
+            // macOS does not start a second copy, but tells the one in the background.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen {
+                has_visible_windows: false,
+                ..
+            } = _event
+            {
+                session::show_main(_app);
+            }
+        });
 }
 
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {

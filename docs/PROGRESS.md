@@ -115,6 +115,11 @@ were tested in headless Edge with a stand-in for the native side. Deleting has n
 Tested in headless Edge with a stand-in for the native side: the red cross in the strip and the gallery, with and without
 Shift, and double clicks. Since 0.1.3 the button is a trash can that becomes a cross while Shift is held. Deleting files for good is unit tested. Not clicked in the real program.
 
+## Only in the menu bar on a Mac (0.1.4, 2026-12-28)
+
+The Dock icon is there only while the window is open. **Type-checked, not run on a Mac**: check closing and opening the
+window, starting at login, opening Snipix again from Applications, and a capture while the window is closed.
+
 ## macOS disk image (2026-12-28)
 
 The background, sizes and positions were checked on Windows with a drawn preview and against Tauri's configuration
